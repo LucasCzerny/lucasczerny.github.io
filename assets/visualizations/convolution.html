@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convolution of two boxes</title>
+<!--
+  Self-contained interactive visualization: convolution of two unit-height boxes.
+  No external CSS, JS, or fonts. Embedded through _includes/visualization.html;
+  see _terms/convolution.md. The page posts its content height to the parent so
+  the iframe can shrink to fit.
+-->
+<style>
+  :root { color-scheme: light; }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; }
+
+  body {
+    padding: 14px 16px 16px;
+    background: #fff;
+    color: #222;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .lede {
+    margin: 0 0 6px;
+    font-size: 0.82rem;
+    color: #555;
+  }
+
+  .lede em { font-style: italic; }
+  .lede .f { color: #0366d6; }
+  .lede .g { color: #b25f00; }
+
+  canvas { display: block; width: 100%; }
+
+  #operands {
+    height: 232px;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+
+  #operands:active { cursor: grabbing; }
+
+  #result { height: 164px; }
+
+  .controls {
+    display: grid;
+    gap: 6px;
+    margin: 6px 0 2px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .row > input[type="range"] {
+    flex: 1 1 100px;
+    min-width: 90px;
+    margin: 0;
+    accent-color: #0366d6;
+  }
+
+  button {
+    min-width: 64px;
+    padding: 4px 12px;
+    border: 1px solid #0366d6;
+    border-radius: 5px;
+    background: #0366d6;
+    color: #fff;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  button:hover { background: #0256b6; }
+
+  button:focus-visible {
+    outline: 2px solid #0366d6;
+    outline-offset: 2px;
+  }
+
+  output {
+    color: #444;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #tOut {
+    min-width: 78px;
+    text-align: right;
+  }
+
+  .widths { gap: 6px 18px; }
+
+  .widths label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #555;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+
+  .widths em { font-style: italic; }
+
+  .widths input[type="range"] {
+    width: 92px;
+    flex: 0 0 auto;
+    margin: 0;
+    accent-color: #0366d6;
+  }
+
+  .widths output { min-width: 24px; }
+
+  .readout {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 5px 0 3px;
+    color: #555;
+    font-size: 0.84rem;
+  }
+
+  .readout strong {
+    color: #0366d6;
+    font-size: 1.3rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .readout em { font-style: italic; }
+
+  .hint {
+    min-height: 1.1em;
+    margin: 2px 0 0;
+    color: #777;
+    font-size: 0.74rem;
+  }
+
+  @media (max-width: 430px) {
+    body { padding: 12px; }
+
+    #operands { height: 205px; }
+    #result { height: 150px; }
+
+    .widths { gap: 4px 12px; }
+
+    .widths input[type="range"] {
+      width: 72px;
+      min-width: 0;
+    }
+  }
+
+  @media (max-width: 360px) {
+    .widths {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+
+    .widths label { width: 100%; }
+
+    .widths input[type="range"] {
+      flex: 1 1 auto;
+      width: auto;
+    }
+  }
+</style>
+</head>
+<body>
+  <p class="lede"><em class="f">f</em> stays fixed; <em class="g">g</em> is flipped and slid by <em>t</em>. Drag the plot or slider &mdash; the shaded overlap is <em>(f&nbsp;&#8727;&nbsp;g)(t)</em>.</p>
+
+  <canvas id="operands" height="232" aria-hidden="true"></canvas>
+
+  <div class="controls">
+    <div class="row">
+      <button id="play" type="button" aria-label="Play animation">Play</button>
+      <input id="t" type="range" min="-3.2" max="3.2" step="0.01" value="-1" aria-label="Shift t">
+      <output id="tOut" for="t">t = &minus;1.00</output>
+    </div>
+    <div class="row widths">
+      <label><em>f</em> width
+        <input id="wf" type="range" min="0.6" max="2.4" step="0.1" value="1.8" aria-label="Width of f">
+        <output id="wfOut" for="wf">1.8</output>
+      </label>
+      <label><em>g</em> width
+        <input id="wg" type="range" min="0.6" max="2.4" step="0.1" value="1.8" aria-label="Width of g">
+        <output id="wgOut" for="wg">1.8</output>
+      </label>
+    </div>
+  </div>
+
+  <div class="readout">
+    <strong id="areaOut">0.80</strong>
+    <span>= (<em>f</em> &#8727; <em>g</em>)(<span id="tEq">&minus;1.00</span>), the shaded area</span>
+  </div>
+
+  <canvas id="result" height="164" aria-hidden="true"></canvas>
+
+  <p class="hint" id="hint">Equal widths: perfect triangle.</p>
+
+  <noscript><p class="hint">This interactive visualization needs JavaScript.</p></noscript>
+
+<script>
+(function () {
+  'use strict';
+
+  var X_MIN = -3.2;
+  var X_MAX = 3.2;
+  var PAD_LEFT = 38;
+  var PAD_RIGHT = 12;
+  var FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  var COLORS = {
+    f: '#0366d6',
+    g: '#b25f00',
+    axis: '#9aa0a6',
+    grid: '#eef1f4',
+    tick: '#777',
+    overlap: 'rgba(76, 60, 145, 0.28)',
+    overlapLine: '#4b3fa0',
+    faint: '#cdd8e8',
+    accent: '#0366d6',
+    muted: '#8a8a8a'
+  };
+
+  var state = {
+    t: -1,
+    wf: 1.8,
+    wg: 1.8,
+    playing: false
+  };
+
+  var els = {
+    operands: document.getElementById('operands'),
+    result: document.getElementById('result'),
+    play: document.getElementById('play'),
+    t: document.getElementById('t'),
+    tOut: document.getElementById('tOut'),
+    wf: document.getElementById('wf'),
+    wg: document.getElementById('wg'),
+    wfOut: document.getElementById('wfOut'),
+    wgOut: document.getElementById('wgOut'),
+    area: document.getElementById('areaOut'),
+    tEq: document.getElementById('tEq'),
+    hint: document.getElementById('hint')
+  };
+
+  var rafId = null;
+  var lastTime = 0;
+
+  /* (f * g)(t) for two unit-height boxes: the width of their overlap. */
+  function convolution(t) {
+    var a = state.wf / 2;
+    var b = state.wg / 2;
+    return Math.max(0, Math.min(a, t + b) - Math.max(-a, t - b));
+  }
+
+  function peak() {
+    return Math.min(state.wf, state.wg);
+  }
+
+  function fmt(value, digits) {
+    var d = typeof digits === 'number' ? digits : 2;
+    var v = Math.abs(value) < 0.5 * Math.pow(10, -d) ? 0 : value;
+    return (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d);
+  }
+
+  function prep(canvas) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var rect = canvas.getBoundingClientRect();
+    var w = Math.max(1, Math.round(rect.width));
+    var h = Math.max(1, Math.round(rect.height));
+    var bw = Math.round(w * dpr);
+    var bh = Math.round(h * dpr);
+
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
+    }
+
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx: ctx, w: w, h: h };
+  }
+
+  function drawOperands() {
+    var view = prep(els.operands);
+    var ctx = view.ctx;
+    var w = view.w;
+    var h = view.h;
+    var pad = { l: PAD_LEFT, r: PAD_RIGHT, t: 26, b: 30 };
+    var pw = w - pad.l - pad.r;
+    var ph = h - pad.t - pad.b;
+    var y0 = pad.t + ph;
+    var ymax = 1.3;
+
+    function sx(x) {
+      return pad.l + ((x - X_MIN) / (X_MAX - X_MIN)) * pw;
+    }
+
+    function sy(y) {
+      return y0 - (y / ymax) * ph;
+    }
+
+    /* Legend */
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '11px ' + FONT;
+
+    var lx = pad.l;
+    function legend(color, label) {
+      ctx.fillStyle = color;
+      ctx.fillRect(lx, 8, 9, 9);
+      lx += 13;
+      ctx.fillStyle = '#555';
+      ctx.fillText(label, lx, 13);
+      lx += ctx.measureText(label).width + 14;
+    }
+
+    legend(COLORS.f, 'f(x) fixed');
+    legend(COLORS.g, 'g(t\u2212x) moving');
+
+    /* Grid */
+    ctx.strokeStyle = COLORS.grid;
+    ctx.lineWidth = 1;
+    for (var gx = Math.ceil(X_MIN); gx <= Math.floor(X_MAX); gx++) {
+      var px = Math.round(sx(gx)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(px, pad.t);
+      ctx.lineTo(px, y0);
+      ctx.stroke();
+    }
+
+    var a = state.wf / 2;
+    var b = state.wg / 2;
+    var f0 = -a;
+    var f1 = a;
+    var g0 = state.t - b;
+    var g1 = state.t + b;
+    var o0 = Math.max(f0, g0);
+    var o1 = Math.min(f1, g1);
+    var overlap = o1 > o0;
+    var top = sy(1);
+    var bottom = sy(0);
+
+    /* Fills */
+    ctx.fillStyle = 'rgba(3, 102, 214, 0.16)';
+    ctx.fillRect(sx(f0), top, sx(f1) - sx(f0), bottom - top);
+
+    ctx.fillStyle = 'rgba(178, 95, 0, 0.16)';
+    ctx.fillRect(sx(g0), top, sx(g1) - sx(g0), bottom - top);
+
+    if (overlap) {
+      ctx.fillStyle = COLORS.overlap;
+      ctx.fillRect(sx(o0), top, sx(o1) - sx(o0), bottom - top);
+    }
+
+    /* Outlines */
+    function outline(x0, x1, color) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.rect(sx(x0), top, sx(x1) - sx(x0), bottom - top);
+      ctx.stroke();
+    }
+
+    outline(f0, f1, COLORS.f);
+    outline(g0, g1, COLORS.g);
+
+    /* Bracket over the overlap */
+    if (overlap) {
+      var bx0 = sx(o0);
+      var bx1 = sx(o1);
+      var by = top - 9;
+
+      ctx.strokeStyle = COLORS.overlapLine;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(bx0, by);
+      ctx.lineTo(bx1, by);
+      ctx.moveTo(bx0, by + 3);
+      ctx.lineTo(bx0, by - 2);
+      ctx.moveTo(bx1, by + 3);
+      ctx.lineTo(bx1, by - 2);
+      ctx.stroke();
+
+      if (bx1 - bx0 > 58) {
+        var label = 'area ' + convolution(state.t).toFixed(2);
+        ctx.font = '600 10.5px ' + FONT;
+        ctx.fillStyle = COLORS.overlapLine;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        var tw = ctx.measureText(label).width;
+        var tx = (bx0 + bx1) / 2 - tw / 2;
+        tx = Math.max(pad.l, Math.min(w - pad.r - tw, tx));
+        ctx.fillText(label, tx, by - 5);
+      }
+    }
+
+    /* Axis */
+    ctx.strokeStyle = COLORS.axis;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, y0 + 0.5);
+    ctx.lineTo(w - pad.r, y0 + 0.5);
+    ctx.stroke();
+
+    ctx.font = '11px ' + FONT;
+    ctx.fillStyle = COLORS.tick;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    for (var tx2 = Math.ceil(X_MIN); tx2 <= Math.floor(X_MAX); tx2++) {
+      var tickX = Math.round(sx(tx2)) + 0.5;
+      ctx.strokeStyle = COLORS.axis;
+      ctx.beginPath();
+      ctx.moveTo(tickX, y0);
+      ctx.lineTo(tickX, y0 + 4);
+      ctx.stroke();
+      ctx.fillText(fmt(tx2, 0), tickX, y0 + 7);
+    }
+  }
+
+  function drawResult() {
+    var view = prep(els.result);
+    var ctx = view.ctx;
+    var w = view.w;
+    var h = view.h;
+    var pad = { l: PAD_LEFT, r: PAD_RIGHT, t: 24, b: 28 };
+    var pw = w - pad.l - pad.r;
+    var ph = h - pad.t - pad.b;
+    var y0 = pad.t + ph;
+    var pk = peak();
+    var ymax = Math.max(0.25, pk * 1.25);
+
+    function sx(x) {
+      return pad.l + ((x - X_MIN) / (X_MAX - X_MIN)) * pw;
+    }
+
+    function sy(v) {
+      return y0 - (v / ymax) * ph;
+    }
+
+    /* Grid */
+    ctx.strokeStyle = COLORS.grid;
+    ctx.lineWidth = 1;
+    for (var gx = Math.ceil(X_MIN); gx <= Math.floor(X_MAX); gx++) {
+      var px = Math.round(sx(gx)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(px, pad.t);
+      ctx.lineTo(px, y0);
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = '#e3e9f3';
+    ctx.beginPath();
+    ctx.moveTo(pad.l, Math.round(sy(pk)) + 0.5);
+    ctx.lineTo(w - pad.r, Math.round(sy(pk)) + 0.5);
+    ctx.stroke();
+    ctx.restore();
+
+    /* Labels */
+    ctx.font = '600 10px ' + FONT;
+    ctx.fillStyle = COLORS.muted;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('RESULT', pad.l, 13);
+
+    var unequal = Math.abs(state.wf - state.wg) >= 0.05;
+    ctx.textAlign = 'right';
+    ctx.fillText(unequal ? 'TRAPEZOID' : 'TRIANGLE', w - pad.r, 13);
+
+    /* Full result, faint, so the target shape is visible from the start */
+    function traceCurve(from, to, steps) {
+      ctx.beginPath();
+      for (var i = 0; i <= steps; i++) {
+        var x = from + ((to - from) * i) / steps;
+        var y = sy(convolution(x));
+        if (i === 0) {
+          ctx.moveTo(sx(x), y);
+        } else {
+          ctx.lineTo(sx(x), y);
+        }
+      }
+    }
+
+    ctx.strokeStyle = COLORS.faint;
+    ctx.lineWidth = 1.5;
+    traceCurve(X_MIN, X_MAX, 320);
+    ctx.stroke();
+
+    /* Traced part, up to the current t */
+    if (state.t > X_MIN) {
+      var steps = 220;
+
+      ctx.beginPath();
+      ctx.moveTo(sx(X_MIN), y0);
+      for (var i = 0; i <= steps; i++) {
+        var x = X_MIN + ((state.t - X_MIN) * i) / steps;
+        ctx.lineTo(sx(x), sy(convolution(x)));
+      }
+      ctx.lineTo(sx(state.t), y0);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(3, 102, 214, 0.08)';
+      ctx.fill();
+
+      ctx.strokeStyle = COLORS.accent;
+      ctx.lineWidth = 2.25;
+      traceCurve(X_MIN, state.t, steps);
+      ctx.stroke();
+    }
+
+    /* Marker */
+    var mt = state.t;
+    var mv = convolution(mt);
+    var mx = sx(mt);
+    var my = sy(mv);
+
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = 'rgba(3, 102, 214, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(mx, my);
+    ctx.lineTo(mx, y0);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(mx, my, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(mx, my, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS.accent;
+    ctx.fill();
+
+    /* Axes */
+    ctx.strokeStyle = COLORS.axis;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, y0 + 0.5);
+    ctx.lineTo(w - pad.r, y0 + 0.5);
+    ctx.stroke();
+
+    ctx.font = '10px ' + FONT;
+    ctx.fillStyle = COLORS.muted;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('0', pad.l - 6, y0);
+    ctx.fillText(pk.toFixed(1), pad.l - 6, sy(pk));
+
+    ctx.fillStyle = COLORS.tick;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    for (var tx2 = Math.ceil(X_MIN); tx2 <= Math.floor(X_MAX); tx2++) {
+      var tickX = Math.round(sx(tx2)) + 0.5;
+      ctx.strokeStyle = COLORS.axis;
+      ctx.beginPath();
+      ctx.moveTo(tickX, y0);
+      ctx.lineTo(tickX, y0 + 4);
+      ctx.stroke();
+      ctx.fillText(fmt(tx2, 0), tickX, y0 + 7);
+    }
+  }
+
+  function draw() {
+    drawOperands();
+    drawResult();
+  }
+
+  function syncUI() {
+    var value = convolution(state.t);
+    var equal = Math.abs(state.wf - state.wg) < 0.05;
+
+    els.area.textContent = value.toFixed(2);
+    els.tOut.textContent = 't = ' + fmt(state.t);
+    els.tEq.textContent = fmt(state.t);
+    els.t.value = String(state.t);
+    els.wfOut.textContent = state.wf.toFixed(1);
+    els.wgOut.textContent = state.wg.toFixed(1);
+    els.play.textContent = state.playing ? 'Pause' : 'Play';
+    els.play.setAttribute('aria-label', state.playing ? 'Pause animation' : 'Play animation');
+    els.hint.textContent = equal
+      ? 'Equal widths: perfect triangle.'
+      : 'Different widths: trapezoid (flat top).';
+  }
+
+  function pauseAnimation() {
+    if (!state.playing) return;
+    state.playing = false;
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+
+  function step(now) {
+    if (!state.playing) return;
+
+    if (!lastTime) lastTime = now;
+    var dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    state.t = Math.min(X_MAX, state.t + dt * 0.85);
+    syncUI();
+    draw();
+
+    if (state.t >= X_MAX) {
+      state.playing = false;
+      rafId = null;
+      syncUI();
+    } else {
+      rafId = requestAnimationFrame(step);
+    }
+  }
+
+  function play() {
+    if (state.playing) return;
+    if (state.t >= X_MAX - 1e-6) state.t = X_MIN;
+    state.playing = true;
+    lastTime = 0;
+    syncUI();
+    rafId = requestAnimationFrame(step);
+  }
+
+  els.play.addEventListener('click', function () {
+    if (state.playing) {
+      pauseAnimation();
+      syncUI();
+    } else {
+      play();
+    }
+  });
+
+  els.t.addEventListener('input', function () {
+    var value = Number(els.t.value);
+    pauseAnimation();
+    state.t = value;
+    syncUI();
+    draw();
+  });
+
+  function bindWidth(el, key) {
+    el.addEventListener('input', function () {
+      pauseAnimation();
+      state[key] = Number(el.value);
+      syncUI();
+      draw();
+    });
+  }
+
+  bindWidth(els.wf, 'wf');
+  bindWidth(els.wg, 'wg');
+
+  /* Drag the top plot to scrub t */
+  var dragging = false;
+
+  function scrub(clientX) {
+    var rect = els.operands.getBoundingClientRect();
+    var pw = rect.width - PAD_LEFT - PAD_RIGHT;
+    var frac = (clientX - rect.left - PAD_LEFT) / pw;
+    frac = Math.max(0, Math.min(1, frac));
+    state.t = X_MIN + frac * (X_MAX - X_MIN);
+    syncUI();
+    draw();
+  }
+
+  els.operands.addEventListener('pointerdown', function (event) {
+    pauseAnimation();
+    dragging = true;
+    if (els.operands.setPointerCapture) {
+      els.operands.setPointerCapture(event.pointerId);
+    }
+    scrub(event.clientX);
+  });
+
+  els.operands.addEventListener('pointermove', function (event) {
+    if (dragging) scrub(event.clientX);
+  });
+
+  function endDrag(event) {
+    dragging = false;
+    if (els.operands.hasPointerCapture && els.operands.hasPointerCapture(event.pointerId)) {
+      els.operands.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  els.operands.addEventListener('pointerup', endDrag);
+  els.operands.addEventListener('pointercancel', endDrag);
+
+  /* Redraw on resize */
+  var resizeRaf = null;
+
+  function onResize() {
+    if (resizeRaf !== null) return;
+    resizeRaf = requestAnimationFrame(function () {
+      resizeRaf = null;
+      draw();
+    });
+  }
+
+  window.addEventListener('resize', onResize);
+
+  if ('ResizeObserver' in window) {
+    var observer = new ResizeObserver(onResize);
+    observer.observe(els.operands);
+    observer.observe(els.result);
+  }
+
+  /* Let the embedding page shrink the iframe to the content height. */
+  var heightRaf = null;
+
+  function reportHeight() {
+    if (heightRaf !== null) return;
+    heightRaf = requestAnimationFrame(function () {
+      heightRaf = null;
+      if (window.parent === window) return;
+
+      var height = Math.ceil(Math.max(
+        document.body.scrollHeight,
+        document.body.getBoundingClientRect().height
+      ));
+      window.parent.postMessage({ type: 'viz:height', height: height }, '*');
+    });
+  }
+
+  window.addEventListener('resize', reportHeight);
+  window.addEventListener('load', reportHeight);
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(reportHeight);
+  }
+
+  if ('ResizeObserver' in window) {
+    var bodyObserver = new ResizeObserver(reportHeight);
+    bodyObserver.observe(document.body);
+  }
+
+  syncUI();
+  draw();
+  reportHeight();
+})();
+</script>
+</body>
+</html>

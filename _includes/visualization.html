@@ -1,0 +1,51 @@
+{%- comment -%}
+  Embeds a self-contained interactive visualization from
+  /assets/visualizations/<name>.html in an iframe.
+
+  Parameters:
+    name    - file name without ".html" (required)
+    title   - accessible title for the iframe
+    height  - initial / no-JS fallback height in pixels (default 700)
+    caption - optional caption below the figure; Markdown is allowed
+
+  The visualization can post { type: "viz:height", height: <px> } to the
+  parent, which then resizes the iframe to fit its content exactly.
+{%- endcomment -%}
+{%- assign viz_src = '/assets/visualizations/' | append: include.name | append: '.html' | relative_url -%}
+{%- assign viz_height = include.height | default: 700 -%}
+<figure class="viz">
+  <iframe
+    src="{{ viz_src }}"
+    title="{{ include.title | default: 'Interactive visualization' | escape }}"
+    data-viz
+    loading="lazy"
+    style="height: {{ viz_height }}px"></iframe>
+  {%- if include.caption %}
+  <figcaption>{{ include.caption | markdownify | replace: '<p>', '' | replace: '</p>', '' }}</figcaption>
+  {%- endif %}
+</figure>
+<script>
+(function () {
+  if (window.__vizAutoHeight) return;
+  window.__vizAutoHeight = true;
+
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (!data || data.type !== 'viz:height' || typeof data.height !== 'number') return;
+
+    var frames = document.getElementsByTagName('iframe');
+    for (var i = 0; i < frames.length; i++) {
+      var frame = frames[i];
+      if (frame.contentWindow !== event.source || !frame.hasAttribute('data-viz')) continue;
+
+      /* The iframe has a border and box-sizing: border-box, so add its chrome. */
+      var chrome = Math.max(0, frame.offsetHeight - frame.clientHeight);
+      var height = Math.max(200, Math.min(1400, Math.ceil(data.height) + chrome + 1));
+      if (frame.style.height !== height + 'px') {
+        frame.style.height = height + 'px';
+      }
+      break;
+    }
+  });
+})();
+</script>
