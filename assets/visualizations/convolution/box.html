@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convolution of two equal boxes</title>
+<link rel="stylesheet" href="../shared/viz.css">
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Convolution</p>
+      <h1>Two equal boxes make a triangle</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> f(&#964;)</span>
+        <span><i class="swatch g"></i> g(t &#8722; &#964;)</span>
+        <span><i class="swatch o"></i> overlap</span>
+      </div>
+    </div>
+    <div class="readout">
+      <span>t <b id="tValue">0.00</b></span>
+      <span class="sep">&middot;</span>
+      <span>overlap <b id="areaValue">2.00</b></span>
+    </div>
+  </header>
+
+  <section class="plot top" aria-label="Two equal boxes and their overlap">
+    <svg id="topPlot" viewBox="0 0 800 380" role="img" aria-labelledby="topTitle topDesc">
+      <title id="topTitle">Two equal boxes and their overlap</title>
+      <desc id="topDesc">A fixed box f and a box g of the same width sliding across it. The shaded overlap is the convolution value.</desc>
+      <defs>
+        <clipPath id="clipTop"><rect x="46" y="24" width="736" height="310"></rect></clipPath>
+      </defs>
+      <g id="topGrid"></g>
+      <g clip-path="url(#clipTop)">
+        <path id="fBox" class="box-f"></path>
+        <path id="gBox" class="box-g"></path>
+        <rect id="overlap" class="overlap" x="0" y="0" width="0" height="0"></rect>
+      </g>
+      <g id="topAxes"></g>
+      <text x="780" y="42" class="axis-label" text-anchor="end">&#964;</text>
+    </svg>
+  </section>
+
+  <section class="plot bottom" aria-label="Triangle result">
+    <svg id="bottomPlot" viewBox="0 0 800 220" role="img" aria-labelledby="bottomTitle bottomDesc">
+      <title id="bottomTitle">The convolution of two equal boxes</title>
+      <desc id="bottomDesc">The convolution rises linearly and falls linearly: a triangle.</desc>
+      <defs>
+        <clipPath id="clipBottom"><rect x="46" y="18" width="736" height="170"></rect></clipPath>
+      </defs>
+      <g id="bottomGrid"></g>
+      <g clip-path="url(#clipBottom)">
+        <path id="triangleArea" class="curve-area"></path>
+        <path id="triangleGuide" class="curve-faint"></path>
+        <path id="triangleProgress" class="curve"></path>
+        <line id="markerLine" class="marker" x1="0" y1="0" x2="0" y2="0"></line>
+        <circle id="markerDot" class="marker-dot" cx="0" cy="0" r="4"></circle>
+      </g>
+      <g id="bottomAxes"></g>
+      <text x="56" y="38" class="label-muted" text-anchor="start">(f * g)(t)</text>
+      <text x="780" y="38" class="axis-label" text-anchor="end">t</text>
+      <text id="markerLabel" class="marker-label" text-anchor="middle"></text>
+    </svg>
+  </section>
+
+  <footer class="controls">
+    <button id="play" type="button" aria-pressed="false">Play</button>
+    <label class="slider-label" for="slider">shift t</label>
+    <input id="slider" type="range" min="-3" max="3" step="0.01" value="0" aria-label="Shift t">
+    <button id="reset" type="button">Reset</button>
+    <p class="hint">At each t the shaded overlap is (f * g)(t). Equal widths make a triangle.</p>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+
+  var plotTop = V.makePlot({ w: 800, h: 380, l: 46, r: 18, t: 24, b: 46, xMin: -3, xMax: 3, yMax: 1.35 });
+  var plotBottom = V.makePlot({ w: 800, h: 220, l: 46, r: 18, t: 18, b: 32, xMin: -3, xMax: 3, yMax: 2.3 });
+
+  V.buildAxes(plotTop, document.getElementById('topGrid'), document.getElementById('topAxes'), [-3, -2, -1, 0, 1, 2, 3], [0, 0.5, 1]);
+  V.buildAxes(plotBottom, document.getElementById('bottomGrid'), document.getElementById('bottomAxes'), [-3, -2, -1, 0, 1, 2, 3], [0, 1, 2]);
+
+  var fBox = document.getElementById('fBox');
+  var gBox = document.getElementById('gBox');
+  var overlap = document.getElementById('overlap');
+  var triangleArea = document.getElementById('triangleArea');
+  var triangleGuide = document.getElementById('triangleGuide');
+  var triangleProgress = document.getElementById('triangleProgress');
+  var markerLine = document.getElementById('markerLine');
+  var markerDot = document.getElementById('markerDot');
+  var markerLabel = document.getElementById('markerLabel');
+  var tValue = document.getElementById('tValue');
+  var areaValue = document.getElementById('areaValue');
+  var slider = document.getElementById('slider');
+  var playButton = document.getElementById('play');
+  var resetButton = document.getElementById('reset');
+
+  fBox.setAttribute('d', V.boxPath(plotTop, -1, 1, 1));
+
+  function convolution(value) {
+    return Math.max(0, 2 - Math.abs(value));
+  }
+
+  var guidePoints = [];
+  for (var x = -3; x <= 3.0001; x += 0.02) {
+    guidePoints.push([plotBottom.x(x), plotBottom.y(convolution(x))]);
+  }
+  var guideD = V.pathFromPoints(guidePoints);
+  triangleGuide.setAttribute('d', guideD);
+  triangleArea.setAttribute('d', 'M ' + plotBottom.x(-3) + ' ' + plotBottom.y(0) + ' ' +
+    guideD.replace(/^M/, 'L') + ' L ' + plotBottom.x(3) + ' ' + plotBottom.y(0) + ' Z');
+
+  var t = 0;
+  var playing = false;
+  var direction = 1;
+  var frame = null;
+  var lastTime = 0;
+
+  function progressPath() {
+    var points = [];
+    var end = Math.min(t, 3);
+    if (end <= -3) return '';
+    for (var value = -3; value <= end + 1e-9; value += 0.02) {
+      points.push([plotBottom.x(value), plotBottom.y(convolution(value))]);
+    }
+    return V.pathFromPoints(points);
+  }
+
+  function render() {
+    gBox.setAttribute('d', V.boxPath(plotTop, t - 1, t + 1, 1));
+
+    var left = Math.max(-1, t - 1);
+    var right = Math.min(1, t + 1);
+    var area = Math.max(0, right - left);
+
+    if (area > 0.002) {
+      overlap.setAttribute('x', plotTop.x(left));
+      overlap.setAttribute('y', plotTop.y(1));
+      overlap.setAttribute('width', Math.max(0, plotTop.x(right) - plotTop.x(left)));
+      overlap.setAttribute('height', plotTop.y(0) - plotTop.y(1));
+      overlap.style.opacity = '1';
+    } else {
+      overlap.style.opacity = '0';
+    }
+
+    var value = convolution(t);
+    var markerX = plotBottom.x(t);
+    var markerY = plotBottom.y(value);
+    markerLine.setAttribute('x1', markerX);
+    markerLine.setAttribute('x2', markerX);
+    markerLine.setAttribute('y1', plotBottom.y(0));
+    markerLine.setAttribute('y2', markerY);
+    markerDot.setAttribute('cx', markerX);
+    markerDot.setAttribute('cy', markerY);
+    markerLabel.setAttribute('x', V.clamp(markerX, plotBottom.l + 24, plotBottom.w - plotBottom.r - 24));
+    markerLabel.setAttribute('y', Math.max(markerY - 9, plotBottom.t + 13));
+    markerLabel.textContent = value.toFixed(2);
+
+    triangleProgress.setAttribute('d', progressPath());
+
+    tValue.textContent = t.toFixed(2);
+    areaValue.textContent = area.toFixed(2);
+    slider.setAttribute('aria-valuetext', 't ' + t.toFixed(2) + ', overlap ' + area.toFixed(2));
+  }
+
+  function setT(value) {
+    t = V.clamp(value, -3, 3);
+    slider.value = t.toFixed(2);
+    render();
+  }
+
+  function setPlaying(value) {
+    playing = value;
+    playButton.textContent = playing ? 'Pause' : 'Play';
+    playButton.setAttribute('aria-pressed', String(playing));
+    if (playing) {
+      lastTime = 0;
+      frame = requestAnimationFrame(animate);
+    } else if (frame !== null) {
+      cancelAnimationFrame(frame);
+      frame = null;
+    }
+  }
+
+  function animate(now) {
+    if (!playing) return;
+    if (!lastTime) lastTime = now;
+    var delta = Math.min(0.06, (now - lastTime) / 1000);
+    lastTime = now;
+    var next = t + direction * delta * 0.8;
+    var state = V.pingPong(next, -3, 3, direction);
+    direction = state.direction;
+    setT(state.value);
+    frame = requestAnimationFrame(animate);
+  }
+
+  playButton.addEventListener('click', function () { setPlaying(!playing); });
+  slider.addEventListener('input', function () {
+    setPlaying(false);
+    setT(parseFloat(slider.value));
+  });
+  resetButton.addEventListener('click', function () {
+    setPlaying(false);
+    direction = 1;
+    setT(0);
+  });
+
+  render();
+  playButton.textContent = 'Play';
+  playButton.setAttribute('aria-pressed', 'false');
+</script>
+</body>
+</html>

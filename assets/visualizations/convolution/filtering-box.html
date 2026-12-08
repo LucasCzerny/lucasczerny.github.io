@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filtering an arbitrary function with a box</title>
+<link rel="stylesheet" href="../shared/viz.css">
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Convolution as a filter</p>
+      <h1>Filtering an arbitrary function with a box</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> input f</span>
+        <span><i class="swatch g"></i> box window</span>
+        <span><i class="swatch c2"></i> moving average</span>
+      </div>
+    </div>
+    <div class="readout">
+      <span>t <b id="tValue">5.00</b></span>
+      <span class="sep">&middot;</span>
+      <span>average <b id="avgValue">-0.16</b></span>
+    </div>
+  </header>
+
+  <section class="plot top" aria-label="Input signal with a sliding box window">
+    <svg id="topPlot" viewBox="0 0 800 340" role="img" aria-labelledby="topTitle topDesc">
+      <title id="topTitle">An audio-like signal and a sliding box filter</title>
+      <desc id="topDesc">A sum of several sine waves with a box-shaped window moving across it.</desc>
+      <defs>
+        <clipPath id="clipTop"><rect x="46" y="20" width="736" height="284"></rect></clipPath>
+      </defs>
+      <g id="topGrid"></g>
+      <g clip-path="url(#clipTop)">
+        <rect id="band" class="band" x="0" y="20" width="0" height="284"></rect>
+        <line id="edgeLeft" class="window-edge" x1="0" y1="20" x2="0" y2="304"></line>
+        <line id="edgeRight" class="window-edge" x1="0" y1="20" x2="0" y2="304"></line>
+        <path id="signalPath" class="signal"></path>
+      </g>
+      <g id="topAxes"></g>
+      <text x="56" y="34" class="label-muted" text-anchor="start">input f(&#964;)</text>
+    </svg>
+  </section>
+
+  <section class="plot bottom" aria-label="Moving average of the signal">
+    <svg id="bottomPlot" viewBox="0 0 800 240" role="img" aria-labelledby="bottomTitle bottomDesc">
+      <title id="bottomTitle">The box-filtered signal</title>
+      <desc id="bottomDesc">The moving average follows the low frequencies and removes the sharp high-frequency detail.</desc>
+      <defs>
+        <clipPath id="clipBottom"><rect x="46" y="18" width="736" height="188"></rect></clipPath>
+      </defs>
+      <g id="bottomGrid"></g>
+      <g clip-path="url(#clipBottom)">
+        <path id="inputFaint" class="signal-faint"></path>
+        <path id="filteredGuide" class="filtered-faint"></path>
+        <path id="filteredProgress" class="filtered"></path>
+        <line id="markerLine" class="marker" x1="0" y1="0" x2="0" y2="0"></line>
+        <circle id="markerDot" class="marker-dot" cx="0" cy="0" r="4"></circle>
+      </g>
+      <g id="bottomAxes"></g>
+      <text x="56" y="34" class="label-muted" text-anchor="start">moving average</text>
+      <text x="780" y="38" class="axis-label" text-anchor="end">t</text>
+      <text id="markerLabel" class="marker-label" text-anchor="middle"></text>
+    </svg>
+  </section>
+
+  <footer class="controls">
+    <button id="play" type="button" aria-pressed="false">Play</button>
+    <label class="slider-label" for="slider">position</label>
+    <input id="slider" type="range" min="0.55" max="9.45" step="0.01" value="5" aria-label="Position of the box filter">
+    <button id="reset" type="button">Reset</button>
+    <p class="hint">The box averages the signal over its width. High frequencies are smoothed out.</p>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+
+  var plotTop = V.makePlot({ w: 800, h: 340, l: 46, r: 18, t: 20, b: 36, xMin: 0, xMax: 10, yMin: -1.4, yMax: 1.4 });
+  var plotBottom = V.makePlot({ w: 800, h: 240, l: 46, r: 18, t: 18, b: 34, xMin: 0, xMax: 10, yMin: -1.4, yMax: 1.4 });
+
+  V.buildAxes(plotTop, document.getElementById('topGrid'), document.getElementById('topAxes'), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [-1, 0, 1], { xAxisAtBottom: true });
+  V.buildAxes(plotBottom, document.getElementById('bottomGrid'), document.getElementById('bottomAxes'), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [-1, 0, 1], { xAxisAtBottom: true });
+
+  function addZeroLine(plot, group) {
+    group.appendChild(V.svgEl('line', {
+      x1: plot.x(plot.xMin), y1: plot.y(0), x2: plot.x(plot.xMax), y2: plot.y(0)
+    }, 'zero'));
+  }
+  addZeroLine(plotTop, document.getElementById('topGrid'));
+  addZeroLine(plotBottom, document.getElementById('bottomGrid'));
+
+  var band = document.getElementById('band');
+  var edgeLeft = document.getElementById('edgeLeft');
+  var edgeRight = document.getElementById('edgeRight');
+  var signalPath = document.getElementById('signalPath');
+  var inputFaint = document.getElementById('inputFaint');
+  var filteredGuide = document.getElementById('filteredGuide');
+  var filteredProgress = document.getElementById('filteredProgress');
+  var markerLine = document.getElementById('markerLine');
+  var markerDot = document.getElementById('markerDot');
+  var markerLabel = document.getElementById('markerLabel');
+  var tValue = document.getElementById('tValue');
+  var avgValue = document.getElementById('avgValue');
+  var slider = document.getElementById('slider');
+  var playButton = document.getElementById('play');
+  var resetButton = document.getElementById('reset');
+
+  var width = 1.1;
+  var start = width / 2;
+  var end = 10 - width / 2;
+
+  function signal(x) {
+    var v = 0.46 * Math.sin(2.4 * x + 0.3) +
+            0.28 * Math.sin(5.7 * x + 1.4) +
+            0.17 * Math.sin(10.9 * x + 2.1) +
+            0.09 * Math.sin(17.3 * x + 0.8) +
+            0.20 * Math.sin(0.9 * x + 0.5);
+    var envelope = 0.82 + 0.18 * Math.sin(0.6 * x + 1.1);
+    return (v / 1.2) * envelope;
+  }
+
+  var N = 2001;
+  var dx = (10 - 0) / (N - 1);
+  var values = new Float64Array(N);
+  var cumulative = new Float64Array(N);
+  for (var i = 0; i < N; i += 1) {
+    values[i] = signal(i * dx);
+    if (i > 0) {
+      cumulative[i] = cumulative[i - 1] + 0.5 * (values[i - 1] + values[i]) * dx;
+    }
+  }
+
+  function cumulativeAt(x) {
+    var pos = x / dx;
+    if (pos <= 0) return 0;
+    if (pos >= N - 1) return cumulative[N - 1];
+    var index = Math.floor(pos);
+    var frac = pos - index;
+    return cumulative[index] + (cumulative[index + 1] - cumulative[index]) * frac;
+  }
+
+  function average(t) {
+    return (cumulativeAt(t + width / 2) - cumulativeAt(t - width / 2)) / width;
+  }
+
+  var signalPoints = [];
+  var inputPoints = [];
+  for (var sx = 0; sx <= 10.0001; sx += 0.02) {
+    signalPoints.push([plotTop.x(sx), plotTop.y(signal(sx))]);
+    inputPoints.push([plotBottom.x(sx), plotBottom.y(signal(sx))]);
+  }
+  signalPath.setAttribute('d', V.pathFromPoints(signalPoints));
+  inputFaint.setAttribute('d', V.pathFromPoints(inputPoints));
+
+  var filteredPoints = [];
+  for (var tx = start; tx <= end + 1e-9; tx += 0.02) {
+    filteredPoints.push([plotBottom.x(tx), plotBottom.y(average(tx))]);
+  }
+  var filteredD = V.pathFromPoints(filteredPoints);
+  filteredGuide.setAttribute('d', filteredD);
+
+  var t = 5;
+  var playing = false;
+  var direction = 1;
+  var frame = null;
+  var lastTime = 0;
+
+  function progressPath() {
+    var points = [];
+    if (t <= start) return '';
+    for (var value = start; value <= Math.min(t, end) + 1e-9; value += 0.02) {
+      points.push([plotBottom.x(value), plotBottom.y(average(value))]);
+    }
+    return V.pathFromPoints(points);
+  }
+
+  function render() {
+    var left = t - width / 2;
+    var right = t + width / 2;
+    band.setAttribute('x', plotTop.x(left));
+    band.setAttribute('width', Math.max(0, plotTop.x(right) - plotTop.x(left)));
+    band.setAttribute('height', plotTop.y(-1.4) - plotTop.y(1.4));
+    edgeLeft.setAttribute('x1', plotTop.x(left));
+    edgeLeft.setAttribute('x2', plotTop.x(left));
+    edgeLeft.setAttribute('y1', plotTop.y(1.4));
+    edgeLeft.setAttribute('y2', plotTop.y(-1.4));
+    edgeRight.setAttribute('x1', plotTop.x(right));
+    edgeRight.setAttribute('x2', plotTop.x(right));
+    edgeRight.setAttribute('y1', plotTop.y(1.4));
+    edgeRight.setAttribute('y2', plotTop.y(-1.4));
+
+    var value = average(t);
+    var markerX = plotBottom.x(t);
+    var markerY = plotBottom.y(value);
+    markerLine.setAttribute('x1', markerX);
+    markerLine.setAttribute('x2', markerX);
+    markerLine.setAttribute('y1', plotBottom.y(0));
+    markerLine.setAttribute('y2', markerY);
+    markerDot.setAttribute('cx', markerX);
+    markerDot.setAttribute('cy', markerY);
+    markerLabel.setAttribute('x', V.clamp(markerX, plotBottom.l + 24, plotBottom.w - plotBottom.r - 24));
+    markerLabel.setAttribute('y', Math.max(markerY - 9, plotBottom.t + 13));
+    markerLabel.textContent = value.toFixed(2);
+
+    filteredProgress.setAttribute('d', progressPath());
+
+    tValue.textContent = t.toFixed(2);
+    avgValue.textContent = value.toFixed(2);
+    slider.setAttribute('aria-valuetext', 't ' + t.toFixed(2) + ', average ' + value.toFixed(2));
+  }
+
+  function setT(value) {
+    t = V.clamp(value, start, end);
+    slider.value = t.toFixed(2);
+    render();
+  }
+
+  function setPlaying(value) {
+    playing = value;
+    playButton.textContent = playing ? 'Pause' : 'Play';
+    playButton.setAttribute('aria-pressed', String(playing));
+    if (playing) {
+      lastTime = 0;
+      frame = requestAnimationFrame(animate);
+    } else if (frame !== null) {
+      cancelAnimationFrame(frame);
+      frame = null;
+    }
+  }
+
+  function animate(now) {
+    if (!playing) return;
+    if (!lastTime) lastTime = now;
+    var delta = Math.min(0.06, (now - lastTime) / 1000);
+    lastTime = now;
+    var next = t + direction * delta * 0.9;
+    var state = V.pingPong(next, start, end, direction);
+    direction = state.direction;
+    setT(state.value);
+    frame = requestAnimationFrame(animate);
+  }
+
+  playButton.addEventListener('click', function () { setPlaying(!playing); });
+  slider.addEventListener('input', function () {
+    setPlaying(false);
+    setT(parseFloat(slider.value));
+  });
+  resetButton.addEventListener('click', function () {
+    setPlaying(false);
+    direction = 1;
+    setT(5);
+  });
+
+  render();
+  playButton.textContent = 'Play';
+  playButton.setAttribute('aria-pressed', 'false');
+</script>
+</body>
+</html>

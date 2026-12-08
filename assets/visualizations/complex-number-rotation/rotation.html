@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rotation in the complex plane</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .content {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: 10px;
+  }
+  .info,
+  .plane {
+    min-height: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .info {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 12px 14px;
+    overflow: auto;
+  }
+  .plane {
+    display: flex;
+    padding: 2px 6px;
+    overflow: hidden;
+  }
+  .plane svg { width: 100%; height: 100%; display: block; }
+  .eq {
+    font-family: var(--serif);
+    font-size: 22px;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+  .eq sup { font-size: 0.62em; }
+  .eq.small { font-size: 15px; color: var(--ink-soft); }
+  .eq .muted { color: var(--muted); }
+  .rule { border: 0; border-top: 1px solid var(--border); margin: 2px 0; }
+  .readout-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .readout-line b { color: var(--ink); font-weight: 600; white-space: nowrap; }
+  .note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .plane-grid { stroke: var(--border); stroke-width: 1; }
+  .plane-axis { stroke: var(--border-strong); stroke-width: 1.2; }
+  .unit-circle { fill: none; stroke: var(--border-strong); stroke-width: 1.3; stroke-dasharray: 4 5; }
+  .trail { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0.28; }
+  .pos-vec { stroke: var(--accent); stroke-width: 3; }
+  .vel-vec { stroke: var(--accent-2); stroke-width: 2.5; }
+  .pos-head { fill: var(--accent); }
+  .vel-head { fill: var(--accent-2); }
+  .pos-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
+  .vel-dot { fill: var(--accent-2); stroke: var(--surface); stroke-width: 1.5; }
+  .right-angle { fill: none; stroke: var(--muted); stroke-width: 1.3; }
+  .pos-label { fill: var(--accent); font-family: var(--serif); font-size: 17px; font-style: italic; }
+  .vel-label { fill: var(--accent-2); font-family: var(--serif); font-size: 17px; font-style: italic; }
+  @media (max-width: 700px) {
+    .content { grid-template-columns: 1fr; }
+    .plane { min-height: 280px; }
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Complex numbers</p>
+      <h1>Rotation in the complex plane</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> position e<sup>it</sup></span>
+        <span><i class="swatch g"></i> velocity i e<sup>it</sup></span>
+      </div>
+    </div>
+  </header>
+
+  <div class="content">
+    <section class="info" aria-label="Formulas and values">
+      <div class="eq">e<sup>it</sup> = cos(t) + i sin(t)</div>
+      <div class="eq small">|e<sup>it</sup>| = 1 &nbsp;&middot;&nbsp; e<sup>i0</sup> = 1</div>
+      <hr class="rule">
+      <div class="readout-line"><span>t</span><b id="tValue">0.00 rad</b></div>
+      <div class="readout-line"><span>position</span><b id="posValue">1.00 + 0.00i</b></div>
+      <div class="readout-line"><span>velocity</span><b id="velValue">0.00 + 1.00i</b></div>
+      <hr class="rule">
+      <div class="eq small">d/dt e<sup>it</sup> = i e<sup>it</sup></div>
+      <p class="note">The velocity vector is the position vector rotated by 90&deg;. It is always tangent to the unit circle.</p>
+    </section>
+
+    <section class="plane" aria-label="Unit circle in the complex plane">
+      <svg id="plane" viewBox="0 0 600 600" role="img" aria-labelledby="planeTitle planeDesc">
+        <title id="planeTitle">Position and velocity vectors on the unit circle</title>
+        <desc id="planeDesc">The position vector rotates around the unit circle. The velocity vector starts at the same point and always makes a right angle with the position.</desc>
+        <defs>
+          <marker id="posHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" class="pos-head"></path>
+          </marker>
+          <marker id="velHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" class="vel-head"></path>
+          </marker>
+          <clipPath id="planeClip"><rect x="8" y="8" width="584" height="584"></rect></clipPath>
+        </defs>
+
+        <g clip-path="url(#planeClip)">
+          <g id="planeGrid"></g>
+          <circle cx="300" cy="300" r="140" class="unit-circle"></circle>
+          <path id="trail" class="trail"></path>
+          <line id="posVec" class="pos-vec" x1="300" y1="300" x2="440" y2="300" marker-end="url(#posHead)"></line>
+          <line id="velVec" class="vel-vec" x1="440" y1="300" x2="440" y2="160" marker-end="url(#velHead)"></line>
+          <path id="rightAngle" class="right-angle"></path>
+          <circle id="posDot" class="pos-dot" cx="440" cy="300" r="4.5"></circle>
+          <circle id="velDot" class="vel-dot" cx="440" cy="160" r="4"></circle>
+          <text id="posLabel" class="pos-label" x="458" y="295">e<tspan dy="-6" font-size="0.68em">it</tspan></text>
+          <text id="velLabel" class="vel-label" x="456" y="148">i e<tspan dy="-6" font-size="0.68em">it</tspan></text>
+        </g>
+      </svg>
+    </section>
+  </div>
+
+  <footer class="controls">
+    <button id="play" type="button" aria-pressed="false">Play</button>
+    <label class="slider-label" for="tSlider">t</label>
+    <input id="tSlider" type="range" min="0" max="6.2832" step="0.01" value="0" aria-label="Angle t in radians">
+    <button id="reset" type="button">Reset</button>
+    <p class="hint">At t = 0, e<sup>i0</sup> = 1 and the velocity points straight up.</p>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+
+  var CX = 300;
+  var CY = 300;
+  var SCALE = 140;
+  var plane = document.getElementById('plane');
+  var planeGrid = document.getElementById('planeGrid');
+  var trail = document.getElementById('trail');
+  var posVec = document.getElementById('posVec');
+  var velVec = document.getElementById('velVec');
+  var posDot = document.getElementById('posDot');
+  var velDot = document.getElementById('velDot');
+  var posLabel = document.getElementById('posLabel');
+  var velLabel = document.getElementById('velLabel');
+  var rightAngle = document.getElementById('rightAngle');
+  var tValue = document.getElementById('tValue');
+  var posValue = document.getElementById('posValue');
+  var velValue = document.getElementById('velValue');
+  var slider = document.getElementById('tSlider');
+  var playButton = document.getElementById('play');
+  var resetButton = document.getElementById('reset');
+
+  var t = 0;
+  var playing = false;
+  var frame = null;
+  var lastTime = 0;
+
+  function drawGrid() {
+    var i;
+    for (i = -2; i <= 2; i += 1) {
+      if (i === 0) continue;
+      planeGrid.appendChild(V.svgEl('line', {
+        x1: CX + i * SCALE, y1: CY - 2 * SCALE,
+        x2: CX + i * SCALE, y2: CY + 2 * SCALE
+      }, 'plane-grid'));
+      planeGrid.appendChild(V.svgEl('line', {
+        x1: CX - 2 * SCALE, y1: CY - i * SCALE,
+        x2: CX + 2 * SCALE, y2: CY - i * SCALE
+      }, 'plane-grid'));
+    }
+
+    planeGrid.appendChild(V.svgEl('line', {
+      x1: CX - 2 * SCALE, y1: CY, x2: CX + 2 * SCALE, y2: CY
+    }, 'plane-axis'));
+    planeGrid.appendChild(V.svgEl('line', {
+      x1: CX, y1: CY - 2 * SCALE, x2: CX, y2: CY + 2 * SCALE
+    }, 'plane-axis'));
+
+    for (i = -2; i <= 2; i += 1) {
+      if (i === 0) continue;
+      var xLabel = V.svgEl('text', {
+        x: CX + i * SCALE, y: CY + 18, 'text-anchor': 'middle'
+      }, 'tick-label');
+      xLabel.textContent = String(i).replace('-', '\u2212');
+      planeGrid.appendChild(xLabel);
+
+      var yLabel = V.svgEl('text', {
+        x: CX - 10, y: CY - i * SCALE + 4, 'text-anchor': 'end'
+      }, 'tick-label');
+      yLabel.textContent = (i === 1 ? '' : (i === -1 ? '\u2212' : String(i).replace('-', '\u2212'))) + 'i';
+      planeGrid.appendChild(yLabel);
+    }
+
+    var re = V.svgEl('text', { x: CX + 2 * SCALE, y: CY - 10, 'text-anchor': 'end' }, 'axis-label');
+    re.textContent = 'Re';
+    planeGrid.appendChild(re);
+    var im = V.svgEl('text', { x: CX + 10, y: CY - 2 * SCALE + 4, 'text-anchor': 'start' }, 'axis-label');
+    im.textContent = 'Im';
+    planeGrid.appendChild(im);
+  }
+
+  function formatComplex(real, imaginary) {
+    var sign = imaginary < 0 ? '\u2212' : '+';
+    return real.toFixed(2) + ' ' + sign + ' ' + Math.abs(imaginary).toFixed(2) + 'i';
+  }
+
+  function trailPath(angle) {
+    if (angle < 0.01) return '';
+    var points = [];
+    for (var a = 0; a <= angle; a += 0.02) {
+      points.push([CX + Math.cos(a) * SCALE, CY - Math.sin(a) * SCALE]);
+    }
+    points.push([CX + Math.cos(angle) * SCALE, CY - Math.sin(angle) * SCALE]);
+    return V.pathFromPoints(points);
+  }
+
+  function render() {
+    var cos = Math.cos(t);
+    var sin = Math.sin(t);
+    var px = CX + cos * SCALE;
+    var py = CY - sin * SCALE;
+    var vx = -sin;
+    var vy = cos;
+    var tipX = px + vx * SCALE;
+    var tipY = py - vy * SCALE;
+
+    posVec.setAttribute('x2', px);
+    posVec.setAttribute('y2', py);
+    posDot.setAttribute('cx', px);
+    posDot.setAttribute('cy', py);
+
+    velVec.setAttribute('x1', px);
+    velVec.setAttribute('y1', py);
+    velVec.setAttribute('x2', tipX);
+    velVec.setAttribute('y2', tipY);
+    velDot.setAttribute('cx', tipX);
+    velDot.setAttribute('cy', tipY);
+
+    trail.setAttribute('d', trailPath(t));
+
+    var s = 15;
+    rightAngle.setAttribute('d', 'M ' + (px + cos * s) + ' ' + (py - sin * s) +
+      ' L ' + (px + (cos - sin) * s) + ' ' + (py - (sin + cos) * s) +
+      ' L ' + (px - sin * s) + ' ' + (py - cos * s));
+
+    posLabel.setAttribute('x', px + cos * 22);
+    posLabel.setAttribute('y', py - sin * 22);
+    posLabel.setAttribute('text-anchor', cos < -0.2 ? 'end' : (cos > 0.2 ? 'start' : 'middle'));
+    velLabel.setAttribute('x', tipX - sin * 18);
+    velLabel.setAttribute('y', tipY - cos * 18);
+    velLabel.setAttribute('text-anchor', vx < -0.2 ? 'end' : (vx > 0.2 ? 'start' : 'middle'));
+
+    tValue.textContent = t.toFixed(2) + ' rad';
+    posValue.textContent = formatComplex(cos, sin);
+    velValue.textContent = formatComplex(vx, vy);
+    slider.value = t.toFixed(2);
+    slider.setAttribute('aria-valuetext', 't ' + t.toFixed(2) + ' radians');
+  }
+
+  function setT(value) {
+    t = value;
+    if (t >= 2 * Math.PI) t -= 2 * Math.PI;
+    render();
+  }
+
+  function setPlaying(value) {
+    playing = value;
+    playButton.textContent = playing ? 'Pause' : 'Play';
+    playButton.setAttribute('aria-pressed', String(playing));
+    if (playing) {
+      lastTime = 0;
+      frame = requestAnimationFrame(animate);
+    } else if (frame !== null) {
+      cancelAnimationFrame(frame);
+      frame = null;
+    }
+  }
+
+  function animate(now) {
+    if (!playing) return;
+    if (!lastTime) lastTime = now;
+    var delta = Math.min(0.06, (now - lastTime) / 1000);
+    lastTime = now;
+    setT(t + delta * 0.9);
+    frame = requestAnimationFrame(animate);
+  }
+
+  playButton.addEventListener('click', function () { setPlaying(!playing); });
+  slider.addEventListener('input', function () {
+    setPlaying(false);
+    setT(parseFloat(slider.value));
+  });
+  resetButton.addEventListener('click', function () {
+    setPlaying(false);
+    t = 0;
+    render();
+  });
+
+  drawGrid();
+  render();
+</script>
+</body>
+</html>

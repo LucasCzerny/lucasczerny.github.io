@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convolution of ten boxes</title>
+<link rel="stylesheet" href="../shared/viz.css">
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Central limit theorem</p>
+      <h1>Ten boxes approach a bell curve</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> n boxes</span>
+        <span><i class="swatch gauss"></i> Gaussian</span>
+      </div>
+    </div>
+    <div class="readout">
+      <span>n <b id="nValue">10</b> boxes</span>
+      <span class="sep">&middot;</span>
+      <span>&#963; <b>1.00</b></span>
+    </div>
+  </header>
+
+  <section class="plot" aria-label="Convolving more boxes approaches a Gaussian">
+    <svg id="plotBox" viewBox="0 0 800 420" role="img" aria-labelledby="plotTitle plotDesc">
+      <title id="plotTitle">Convolving more boxes approaches a Gaussian</title>
+      <desc id="plotDesc">Density curves for one through ten convolved boxes. Each curve is rescaled to standard deviation one and approaches the standard normal curve.</desc>
+      <defs>
+        <clipPath id="clip"><rect x="48" y="24" width="734" height="350"></rect></clipPath>
+      </defs>
+      <g id="grid"></g>
+      <g clip-path="url(#clip)">
+        <g id="curves"></g>
+      </g>
+      <g id="axes"></g>
+      <text x="780" y="42" class="label-muted" text-anchor="end">Gaussian</text>
+    </svg>
+  </section>
+
+  <footer class="controls">
+    <button id="play" type="button" aria-pressed="false">Play</button>
+    <label class="slider-label" for="slider">boxes</label>
+    <input id="slider" type="range" min="1" max="10" step="1" value="10" aria-label="Number of boxes">
+    <button id="reset" type="button">Reset</button>
+    <p class="hint">Each curve is rescaled so its standard deviation is 1. More boxes means a closer fit to the Gaussian.</p>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+
+  var plot = V.makePlot({ w: 800, h: 420, l: 48, r: 18, t: 24, b: 46, xMin: -4, xMax: 4, yMax: 0.7 });
+  V.buildAxes(plot, document.getElementById('grid'), document.getElementById('axes'),
+    [-4, -3, -2, -1, 0, 1, 2, 3, 4], [0, 0.2, 0.4, 0.6]);
+
+  var curvesGroup = document.getElementById('curves');
+  var slider = document.getElementById('slider');
+  var playButton = document.getElementById('play');
+  var resetButton = document.getElementById('reset');
+  var nValue = document.getElementById('nValue');
+
+  var dx = 0.02;
+  var box = [];
+  for (var i = 0; i <= 100; i += 1) box.push(1);
+
+  function convolve(a, b) {
+    var out = new Float64Array(a.length + b.length - 1);
+    for (var i = 0; i < a.length; i += 1) {
+      if (!a[i]) continue;
+      for (var j = 0; j < b.length; j += 1) {
+        if (!b[j]) continue;
+        out[i + j] += a[i] * b[j];
+      }
+    }
+    return out;
+  }
+
+  var density = [box];
+  for (var n = 2; n <= 10; n += 1) {
+    density.push(convolve(density[n - 2], box));
+  }
+
+  function curvePath(values) {
+    var len = values.length;
+    var center = (len - 1) / 2;
+    var total = 0;
+    var mean = 0;
+    var i;
+    var x;
+    for (i = 0; i < len; i += 1) {
+      x = (i - center) * dx;
+      total += values[i] * dx;
+      mean += x * values[i] * dx;
+    }
+    mean /= total;
+
+    var variance = 0;
+    for (i = 0; i < len; i += 1) {
+      x = (i - center) * dx;
+      variance += (x - mean) * (x - mean) * values[i] * dx;
+    }
+    variance /= total;
+    var sd = Math.sqrt(variance);
+
+    var points = [];
+    for (i = 0; i < len; i += 1) {
+      x = (i - center) * dx;
+      var xs = (x - mean) / sd;
+      if (xs < -4.1 || xs > 4.1) continue;
+      var ys = (values[i] / total) * sd;
+      points.push([plot.x(xs), plot.y(ys)]);
+    }
+    return V.pathFromPoints(points);
+  }
+
+  var paths = [];
+  for (var k = 1; k <= 10; k += 1) {
+    var path = V.svgEl('path', { d: curvePath(density[k - 1]) }, 'curve');
+    path.style.opacity = '0.16';
+    path.style.strokeWidth = '1.2';
+    path.style.transition = 'none';
+    curvesGroup.appendChild(path);
+    paths.push(path);
+  }
+
+  var gaussPoints = [];
+  var amplitude = 1 / Math.sqrt(2 * Math.PI);
+  for (var gx = -4; gx <= 4.0001; gx += 0.02) {
+    gaussPoints.push([plot.x(gx), plot.y(amplitude * Math.exp(-0.5 * gx * gx))]);
+  }
+  var gaussPath = V.svgEl('path', { d: V.pathFromPoints(gaussPoints) }, 'gauss');
+  curvesGroup.appendChild(gaussPath);
+
+  var current = 10;
+  var playing = false;
+  var timer = null;
+
+  function draw(index, animate) {
+    current = index;
+    nValue.textContent = String(index);
+    slider.value = String(index);
+
+    for (var i = 0; i < paths.length; i += 1) {
+      paths[i].style.transition = 'none';
+      paths[i].style.strokeDasharray = 'none';
+      paths[i].style.strokeDashoffset = '0';
+      paths[i].style.opacity = i === index - 1 ? '1' : '0.14';
+      paths[i].style.strokeWidth = i === index - 1 ? '2.6' : '1.1';
+    }
+    curvesGroup.insertBefore(paths[index - 1], gaussPath);
+
+    if (!animate) return;
+
+    var selected = paths[index - 1];
+    var length = selected.getTotalLength();
+    selected.style.strokeDasharray = String(length);
+    selected.style.strokeDashoffset = String(length);
+    selected.getBoundingClientRect();
+    selected.style.transition = 'stroke-dashoffset 0.85s ease';
+    selected.style.strokeDashoffset = '0';
+  }
+
+  function next() {
+    draw(current % 10 + 1, true);
+  }
+
+  function setPlaying(value) {
+    playing = value;
+    playButton.textContent = playing ? 'Pause' : 'Play';
+    playButton.setAttribute('aria-pressed', String(playing));
+    if (playing) {
+      if (current === 10) draw(1, true);
+      if (timer === null) timer = setInterval(next, 1900);
+    } else if (timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+
+  playButton.addEventListener('click', function () { setPlaying(!playing); });
+  slider.addEventListener('input', function () {
+    setPlaying(false);
+    draw(parseInt(slider.value, 10), false);
+  });
+  resetButton.addEventListener('click', function () {
+    setPlaying(false);
+    draw(10, false);
+  });
+
+  draw(10, false);
+  playButton.textContent = 'Play';
+  playButton.setAttribute('aria-pressed', 'false');
+</script>
+</body>
+</html>

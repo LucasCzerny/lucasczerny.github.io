@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sampling the center of mass</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .content {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 10px;
+  }
+  .wpanel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 6px 8px 2px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .wpanel svg {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+  }
+  .signal-curve { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0.38; }
+  .sample-stem { stroke: var(--accent); stroke-width: 1; opacity: 0.4; }
+  .sample-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1.2; }
+  .circle-grid { fill: none; stroke: var(--border); stroke-width: 1; }
+  .circle-axis { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 2 4; }
+  .wound-curve { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0.28; }
+  .center-line { stroke: var(--accent-2); stroke-width: 2.2; }
+  .center-dot { fill: var(--accent-2); stroke: var(--surface); stroke-width: 2; }
+  .continuous-dot { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 3 2; }
+  .center-halo { fill: none; stroke: var(--accent-2); stroke-width: 1.4; opacity: 0.35; }
+  .readout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-items: baseline;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .readout b { color: var(--ink); font-weight: 600; }
+  .sample-count { min-width: 2.2em; text-align: right; color: var(--ink); font-family: var(--mono); font-weight: 600; }
+  @media (max-width: 640px) {
+    .content { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Fourier transform</p>
+      <h1>Sampling the center of mass</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> sample points</span>
+        <span><i class="swatch g"></i> sampled center</span>
+        <span><i class="swatch ring"></i> continuous center</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="content">
+    <section class="wpanel" aria-label="Signal with samples">
+      <p class="panel-title">signal g(t) with samples</p>
+      <svg id="signalPlot" viewBox="0 0 600 400" role="img" aria-labelledby="sigTitle sigDesc">
+        <title id="sigTitle">A cosine signal with evenly spaced samples</title>
+        <desc id="sigDesc">The continuous signal is shown faintly; the selected sample points are marked with stems and dots.</desc>
+        <g id="sigGrid"></g>
+        <path id="sigCurve" class="signal-curve"></path>
+        <g id="sampleStems"></g>
+        <g id="sampleDots"></g>
+        <g id="sigAxes"></g>
+      </svg>
+    </section>
+
+    <section class="wpanel" aria-label="Samples on the wound-up graph">
+      <p class="panel-title">samples on the wound-up graph</p>
+      <svg id="circlePlot" viewBox="0 0 400 400" role="img" aria-labelledby="circleTitle circleDesc">
+        <title id="circleTitle">Sample points on the wound-up graph</title>
+        <desc id="circleDesc">Samples from the signal are placed around the circle at the winding angle. The orange vector points to their center of mass.</desc>
+        <g id="circleGrid"></g>
+        <path id="woundCurve" class="wound-curve"></path>
+        <g id="woundDots"></g>
+        <line id="centerLine" class="center-line" x1="200" y1="200" x2="200" y2="200"></line>
+        <circle id="continuousDot" class="continuous-dot" cx="200" cy="200" r="5"></circle>
+        <circle id="centerHalo" class="center-halo" cx="200" cy="200" r="10"></circle>
+        <circle id="centerDot" class="center-dot" cx="200" cy="200" r="5.5"></circle>
+      </svg>
+    </section>
+  </div>
+
+  <footer class="controls">
+    <label class="slider-label" for="sampleSlider">samples N</label>
+    <input id="sampleSlider" type="range" min="10" max="100" step="1" value="24" aria-label="Number of samples">
+    <b id="nValue" class="sample-count">24</b>
+    <label class="slider-label" for="windingSlider">winding f</label>
+    <input id="windingSlider" type="range" min="0" max="6" step="0.01" value="3" aria-label="Winding frequency">
+    <b id="fValue" class="sample-count">3.00</b>
+    <div class="readout">
+      <span>sampled C <b id="sampleC">0.45 + 0.00i</b></span>
+      <span>continuous C <b id="continuousC">0.45 + 0.00i</b></span>
+      <span>error <b id="errorValue">0.00</b></span>
+    </div>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+  var signalFrequency = 3;
+  var winding = 3;
+  var SCALE = 120;
+  var CX = 200;
+  var CY = 200;
+
+  var sigPlot = V.makePlot({ w: 600, h: 400, l: 40, r: 14, t: 18, b: 34, xMin: 0, xMax: 4.5, yMin: -1, yMax: 1 });
+  V.buildAxes(sigPlot, document.getElementById('sigGrid'), document.getElementById('sigAxes'), [0, 1, 2, 3, 4], [-1, 0, 1], { xAxisAtBottom: true });
+
+  var sigGrid = document.getElementById('sigGrid');
+  sigGrid.appendChild(V.svgEl('line', {
+    x1: sigPlot.x(0), y1: sigPlot.y(0), x2: sigPlot.x(4.5), y2: sigPlot.y(0)
+  }, 'zero'));
+
+  var sigCurve = document.getElementById('sigCurve');
+  var sampleStems = document.getElementById('sampleStems');
+  var sampleDots = document.getElementById('sampleDots');
+  var woundCurve = document.getElementById('woundCurve');
+  var woundDots = document.getElementById('woundDots');
+  var centerLine = document.getElementById('centerLine');
+  var centerDot = document.getElementById('centerDot');
+  var centerHalo = document.getElementById('centerHalo');
+  var continuousDot = document.getElementById('continuousDot');
+  var slider = document.getElementById('sampleSlider');
+  var windingSlider = document.getElementById('windingSlider');
+  var fValue = document.getElementById('fValue');
+  var nValue = document.getElementById('nValue');
+  var sampleC = document.getElementById('sampleC');
+  var continuousC = document.getElementById('continuousC');
+  var errorValue = document.getElementById('errorValue');
+
+  function signalAt(t) {
+    return 0.9 * Math.cos(2 * Math.PI * signalFrequency * t);
+  }
+
+  function formatComplex(real, imaginary) {
+    var sign = imaginary < 0 ? '\u2212' : '+';
+    return real.toFixed(2) + ' ' + sign + ' ' + Math.abs(imaginary).toFixed(2) + 'i';
+  }
+
+  function setSignalCurve() {
+    var points = [];
+    for (var t = 0; t <= 4.5; t += 0.01) {
+      points.push([sigPlot.x(t), sigPlot.y(signalAt(t))]);
+    }
+    sigCurve.setAttribute('d', V.pathFromPoints(points));
+  }
+
+  function setWoundCurve() {
+    var points = [];
+    for (var t = 0; t <= 4.5; t += 0.005) {
+      var g = signalAt(t);
+      var a = -2 * Math.PI * winding * t;
+      points.push([CX + g * SCALE * Math.cos(a), CY + g * SCALE * Math.sin(a)]);
+    }
+    woundCurve.setAttribute('d', V.pathFromPoints(points));
+  }
+
+  function continuousCenter() {
+    var real = 0;
+    var imag = 0;
+    var count = 0;
+    for (var t = 0; t <= 4.5; t += 0.005) {
+      var g = signalAt(t);
+      var a = -2 * Math.PI * winding * t;
+      real += g * Math.cos(a);
+      imag += g * Math.sin(a);
+      count += 1;
+    }
+    return { real: real / count, imag: imag / count };
+  }
+
+  function sampleCenter(n) {
+    var real = 0;
+    var imag = 0;
+    var points = [];
+    for (var k = 0; k < n; k += 1) {
+      var t = k * 4.5 / (n - 1);
+      var g = signalAt(t);
+      var a = -2 * Math.PI * winding * t;
+      real += g * Math.cos(a);
+      imag += g * Math.sin(a);
+      points.push({ t: t, g: g, x: CX + g * SCALE * Math.cos(a), y: CY + g * SCALE * Math.sin(a) });
+    }
+    return { real: real / n, imag: imag / n, points: points };
+  }
+
+  function drawSamples(n) {
+    sampleStems.textContent = '';
+    sampleDots.textContent = '';
+    woundDots.textContent = '';
+
+    var sampled = sampleCenter(n);
+    for (var i = 0; i < sampled.points.length; i += 1) {
+      var p = sampled.points[i];
+      sampleStems.appendChild(V.svgEl('line', {
+        x1: sigPlot.x(p.t), y1: sigPlot.y(0), x2: sigPlot.x(p.t), y2: sigPlot.y(p.g)
+      }, 'sample-stem'));
+      sampleDots.appendChild(V.svgEl('circle', {
+        cx: sigPlot.x(p.t), cy: sigPlot.y(p.g), r: 2.4
+      }, 'sample-dot'));
+      woundDots.appendChild(V.svgEl('circle', {
+        cx: p.x, cy: p.y, r: 2.8
+      }, 'sample-dot'));
+    }
+
+    var cont = continuousCenter();
+    var sampleX = CX + sampled.real * SCALE;
+    var sampleY = CY + sampled.imag * SCALE;
+    var contX = CX + cont.real * SCALE;
+    var contY = CY + cont.imag * SCALE;
+
+    centerLine.setAttribute('x2', sampleX);
+    centerLine.setAttribute('y2', sampleY);
+    centerDot.setAttribute('cx', sampleX);
+    centerDot.setAttribute('cy', sampleY);
+    centerHalo.setAttribute('cx', sampleX);
+    centerHalo.setAttribute('cy', sampleY);
+    continuousDot.setAttribute('cx', contX);
+    continuousDot.setAttribute('cy', contY);
+
+    var error = Math.hypot(sampled.real - cont.real, sampled.imag - cont.imag);
+    nValue.textContent = String(n);
+    fValue.textContent = winding.toFixed(2);
+    sampleC.textContent = formatComplex(sampled.real, sampled.imag);
+    continuousC.textContent = formatComplex(cont.real, cont.imag);
+    errorValue.textContent = error.toFixed(3);
+    slider.setAttribute('aria-valuetext', 'N equals ' + n);
+    windingSlider.setAttribute('aria-valuetext', 'winding frequency ' + winding.toFixed(2));
+  }
+
+  function drawCircleGrid() {
+    var grid = document.getElementById('circleGrid');
+    [50, 100, 145].forEach(function (r) {
+      grid.appendChild(V.svgEl('circle', { cx: CX, cy: CY, r: r }, 'circle-grid'));
+    });
+    grid.appendChild(V.svgEl('line', { x1: 55, y1: CY, x2: 345, y2: CY }, 'circle-axis'));
+    grid.appendChild(V.svgEl('line', { x1: CX, y1: 55, x2: CX, y2: 345 }, 'circle-axis'));
+  }
+
+  drawCircleGrid();
+  setSignalCurve();
+  setWoundCurve();
+  drawSamples(parseInt(slider.value, 10));
+
+  slider.addEventListener('input', function () {
+    drawSamples(parseInt(slider.value, 10));
+  });
+
+  windingSlider.addEventListener('input', function () {
+    winding = parseFloat(windingSlider.value);
+    setWoundCurve();
+    drawSamples(parseInt(slider.value, 10));
+  });
+</script>
+</body>
+</html>

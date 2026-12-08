@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convolution of three boxes</title>
+<link rel="stylesheet" href="../shared/viz.css">
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Convolution</p>
+      <h1>Three boxes make a smooth bump</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> triangle from two boxes</span>
+        <span><i class="swatch g"></i> third box</span>
+        <span><i class="swatch o"></i> overlap</span>
+      </div>
+    </div>
+    <div class="readout">
+      <span>t <b id="tValue">0.00</b></span>
+      <span class="sep">&middot;</span>
+      <span>area <b id="areaValue">3.00</b></span>
+    </div>
+  </header>
+
+  <section class="plot top" aria-label="A triangle convolved with a box">
+    <svg id="topPlot" viewBox="0 0 800 380" role="img" aria-labelledby="topTitle topDesc">
+      <title id="topTitle">A triangle and a sliding box</title>
+      <desc id="topDesc">A triangle, itself made from two boxes, is convolved with a third box. The shaded overlap is the result at t.</desc>
+      <defs>
+        <clipPath id="clipTop"><rect x="46" y="24" width="736" height="310"></rect></clipPath>
+      </defs>
+      <g id="topGrid"></g>
+      <g clip-path="url(#clipTop)">
+        <path id="triangle" class="triangle" d="M 166 300 L 368 70 L 570 300 Z"></path>
+        <rect id="gBox" class="box-g" x="0" y="0" width="0" height="0"></rect>
+        <path id="triangleLine" class="triangle-line" d="M 166 300 L 368 70 L 570 300"></path>
+      </g>
+      <g id="topAxes"></g>
+      <text x="780" y="42" class="axis-label" text-anchor="end">&#964;</text>
+    </svg>
+  </section>
+
+  <section class="plot bottom" aria-label="Three-box result">
+    <svg id="bottomPlot" viewBox="0 0 800 220" role="img" aria-labelledby="bottomTitle bottomDesc">
+      <title id="bottomTitle">The three-box result</title>
+      <desc id="bottomDesc">The result is a smooth bump, much closer to a Gaussian than the triangle.</desc>
+      <defs>
+        <clipPath id="clipBottom"><rect x="46" y="18" width="736" height="170"></rect></clipPath>
+      </defs>
+      <g id="bottomGrid"></g>
+      <g clip-path="url(#clipBottom)">
+        <path id="bumpArea" class="curve-area"></path>
+        <path id="bumpGuide" class="curve-faint"></path>
+        <path id="bumpProgress" class="curve"></path>
+        <line id="markerLine" class="marker" x1="0" y1="0" x2="0" y2="0"></line>
+        <circle id="markerDot" class="marker-dot" cx="0" cy="0" r="4"></circle>
+      </g>
+      <g id="bottomAxes"></g>
+      <text x="56" y="38" class="label-muted" text-anchor="start">three-box result</text>
+      <text x="780" y="38" class="axis-label" text-anchor="end">t</text>
+      <text id="markerLabel" class="marker-label" text-anchor="middle"></text>
+    </svg>
+  </section>
+
+  <footer class="controls">
+    <button id="play" type="button" aria-pressed="false">Play</button>
+    <label class="slider-label" for="slider">shift t</label>
+    <input id="slider" type="range" min="-4" max="4" step="0.01" value="0" aria-label="Shift t">
+    <button id="reset" type="button">Reset</button>
+    <p class="hint">A third box smooths the triangle into a Gaussian-like bump.</p>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+
+  var plotTop = V.makePlot({ w: 800, h: 380, l: 46, r: 18, t: 24, b: 46, xMin: -4, xMax: 4, yMax: 2.4 });
+  var plotBottom = V.makePlot({ w: 800, h: 220, l: 46, r: 18, t: 18, b: 32, xMin: -4, xMax: 4, yMax: 3.2 });
+
+  V.buildAxes(plotTop, document.getElementById('topGrid'), document.getElementById('topAxes'), [-4, -3, -2, -1, 0, 1, 2, 3, 4], [0, 1, 2]);
+  V.buildAxes(plotBottom, document.getElementById('bottomGrid'), document.getElementById('bottomAxes'), [-4, -3, -2, -1, 0, 1, 2, 3, 4], [0, 1, 2, 3]);
+
+  var triangle = document.getElementById('triangle');
+  var triangleLine = document.getElementById('triangleLine');
+  var gBox = document.getElementById('gBox');
+  var bumpArea = document.getElementById('bumpArea');
+  var bumpGuide = document.getElementById('bumpGuide');
+  var bumpProgress = document.getElementById('bumpProgress');
+  var markerLine = document.getElementById('markerLine');
+  var markerDot = document.getElementById('markerDot');
+  var markerLabel = document.getElementById('markerLabel');
+  var tValue = document.getElementById('tValue');
+  var areaValue = document.getElementById('areaValue');
+  var slider = document.getElementById('slider');
+  var playButton = document.getElementById('play');
+  var resetButton = document.getElementById('reset');
+
+  var triangleD = 'M ' + plotTop.x(-2) + ' ' + plotTop.y(0) + ' L ' + plotTop.x(0) + ' ' + plotTop.y(2) +
+    ' L ' + plotTop.x(2) + ' ' + plotTop.y(0);
+  triangle.setAttribute('d', triangleD + ' Z');
+  triangleLine.setAttribute('d', triangleD);
+
+  function convolution(value) {
+    if (value <= -3 || value >= 3) return 0;
+    if (value < -1) return 0.5 * (value + 3) * (value + 3);
+    if (value <= 1) return 3 - value * value;
+    return 0.5 * (3 - value) * (3 - value);
+  }
+
+  var guidePoints = [];
+  for (var x = -4; x <= 4.0001; x += 0.02) {
+    guidePoints.push([plotBottom.x(x), plotBottom.y(convolution(x))]);
+  }
+  var guideD = V.pathFromPoints(guidePoints);
+  bumpGuide.setAttribute('d', guideD);
+  bumpArea.setAttribute('d', 'M ' + plotBottom.x(-4) + ' ' + plotBottom.y(0) + ' ' +
+    guideD.replace(/^M/, 'L') + ' L ' + plotBottom.x(4) + ' ' + plotBottom.y(0) + ' Z');
+
+  var t = 0;
+  var playing = false;
+  var direction = 1;
+  var frame = null;
+  var lastTime = 0;
+
+  function progressPath() {
+    var points = [];
+    var end = Math.min(t, 4);
+    if (end <= -4) return '';
+    for (var value = -4; value <= end + 1e-9; value += 0.02) {
+      points.push([plotBottom.x(value), plotBottom.y(convolution(value))]);
+    }
+    return V.pathFromPoints(points);
+  }
+
+  function render() {
+    var left = t - 1;
+    var right = t + 1;
+    gBox.setAttribute('x', plotTop.x(left));
+    gBox.setAttribute('y', plotTop.y(1));
+    gBox.setAttribute('width', Math.max(0, plotTop.x(right) - plotTop.x(left)));
+    gBox.setAttribute('height', plotTop.y(0) - plotTop.y(1));
+
+    var value = convolution(t);
+    var markerX = plotBottom.x(t);
+    var markerY = plotBottom.y(value);
+    markerLine.setAttribute('x1', markerX);
+    markerLine.setAttribute('x2', markerX);
+    markerLine.setAttribute('y1', plotBottom.y(0));
+    markerLine.setAttribute('y2', markerY);
+    markerDot.setAttribute('cx', markerX);
+    markerDot.setAttribute('cy', markerY);
+    markerLabel.setAttribute('x', V.clamp(markerX, plotBottom.l + 24, plotBottom.w - plotBottom.r - 24));
+    markerLabel.setAttribute('y', Math.max(markerY - 9, plotBottom.t + 13));
+    markerLabel.textContent = value.toFixed(2);
+
+    bumpProgress.setAttribute('d', progressPath());
+
+    tValue.textContent = t.toFixed(2);
+    areaValue.textContent = value.toFixed(2);
+    slider.setAttribute('aria-valuetext', 't ' + t.toFixed(2) + ', area ' + value.toFixed(2));
+  }
+
+  function setT(value) {
+    t = V.clamp(value, -4, 4);
+    slider.value = t.toFixed(2);
+    render();
+  }
+
+  function setPlaying(value) {
+    playing = value;
+    playButton.textContent = playing ? 'Pause' : 'Play';
+    playButton.setAttribute('aria-pressed', String(playing));
+    if (playing) {
+      lastTime = 0;
+      frame = requestAnimationFrame(animate);
+    } else if (frame !== null) {
+      cancelAnimationFrame(frame);
+      frame = null;
+    }
+  }
+
+  function animate(now) {
+    if (!playing) return;
+    if (!lastTime) lastTime = now;
+    var delta = Math.min(0.06, (now - lastTime) / 1000);
+    lastTime = now;
+    var next = t + direction * delta * 0.7;
+    var state = V.pingPong(next, -4, 4, direction);
+    direction = state.direction;
+    setT(state.value);
+    frame = requestAnimationFrame(animate);
+  }
+
+  playButton.addEventListener('click', function () { setPlaying(!playing); });
+  slider.addEventListener('input', function () {
+    setPlaying(false);
+    setT(parseFloat(slider.value));
+  });
+  resetButton.addEventListener('click', function () {
+    setPlaying(false);
+    direction = 1;
+    setT(0);
+  });
+
+  render();
+  playButton.textContent = 'Play';
+  playButton.setAttribute('aria-pressed', 'false');
+</script>
+</body>
+</html>

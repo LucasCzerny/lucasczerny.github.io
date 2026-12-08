@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Common Fourier pairs</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .content {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 10px;
+  }
+  .wpanel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 6px 8px 2px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .wpanel svg { flex: 1 1 auto; width: 100%; min-height: 0; }
+  .spectrum-panel { grid-column: 1 / -1; }
+  .spatial-line { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; }
+  .spatial-stem { stroke: var(--accent); stroke-width: 2; }
+  .spatial-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1; }
+  .wound-line { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; opacity: 0.85; }
+  .wound-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1; }
+  .com-dot { fill: var(--intensity, #b5482f); stroke: var(--surface); stroke-width: 1.6; }
+  .circle-grid { fill: none; stroke: var(--border); stroke-width: 1; }
+  .circle-axis { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 2 4; }
+  .spectrum-line { fill: none; stroke: var(--accent-2); stroke-width: 2; stroke-linejoin: round; }
+  .spectrum-stem { stroke: var(--accent-2); stroke-width: 2; }
+  .spectrum-dot { fill: var(--accent-2); stroke: var(--surface); stroke-width: 1; }
+  .fns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fn { padding: 6px 10px; font-size: 11px; }
+  .fn.active { border-color: var(--accent); color: var(--accent); }
+  .sample-count { min-width: 2.2em; text-align: right; color: var(--ink); font-family: var(--mono); font-weight: 600; }
+  .pair-note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  @media (max-width: 640px) {
+    .content { grid-template-columns: 1fr; grid-template-rows: repeat(3, minmax(200px, 1fr)); }
+    .spectrum-panel { grid-column: auto; }
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Fourier transforms</p>
+      <h1>Common Fourier pairs</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> spatial / wound</span>
+        <span><i class="swatch g"></i> frequency magnitude</span>
+        <span><i class="swatch red"></i> center of mass</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="content">
+    <section class="wpanel" aria-label="Spatial domain">
+      <p class="panel-title">spatial domain g(x)</p>
+      <svg id="spatialPlot" viewBox="0 0 600 380" role="img" aria-labelledby="spTitle spDesc">
+        <title id="spTitle">Function in the spatial domain</title>
+        <desc id="spDesc">The selected function plotted against x.</desc>
+        <g id="spGrid"></g>
+        <path id="spatialCurve" class="spatial-line"></path>
+        <g id="spatialStems"></g>
+        <g id="spAxes"></g>
+        <text x="584" y="370" class="axis-label" text-anchor="end">x</text>
+      </svg>
+    </section>
+
+    <section class="wpanel" aria-label="Wound-up function">
+      <p class="panel-title">wound-up g(x)</p>
+      <svg id="woundPlot" viewBox="0 0 400 400" role="img" aria-labelledby="wTitle wDesc">
+        <title id="wTitle">The function wound around a circle</title>
+        <desc id="wDesc">The selected function plotted around a circle at the winding frequency.</desc>
+        <g id="woundGrid"></g>
+        <path id="woundCurve" class="wound-line"></path>
+        <g id="woundDots"></g>
+        <circle id="comDot" class="com-dot" cx="200" cy="200" r="5"></circle>
+      </svg>
+    </section>
+
+    <section class="wpanel spectrum-panel" aria-label="Frequency domain">
+      <p class="panel-title">frequency domain |G(f)|</p>
+      <svg id="spectrumPlot" viewBox="0 0 900 240" role="img" aria-labelledby="frTitle frDesc">
+        <title id="frTitle">Magnitude spectrum</title>
+        <desc id="frDesc">The magnitude of the Fourier transform of the selected function.</desc>
+        <g id="frGrid"></g>
+        <path id="spectrumCurve" class="spectrum-line"></path>
+        <g id="spectrumStems"></g>
+        <g id="frAxes"></g>
+        <text x="884" y="232" class="axis-label" text-anchor="end">f</text>
+      </svg>
+    </section>
+  </div>
+
+  <footer class="controls">
+    <div class="fns">
+      <button class="fn" type="button" data-mode="sine">Sine</button>
+      <button class="fn active" type="button" data-mode="box">Box</button>
+      <button class="fn" type="button" data-mode="gaussian">Gaussian</button>
+      <button class="fn" type="button" data-mode="triangle">Triangle</button>
+      <button class="fn" type="button" data-mode="comb">Comb</button>
+    </div>
+    <label class="slider-label" for="paramSlider" id="paramLabel">width</label>
+    <input id="paramSlider" type="range" min="0.4" max="3" step="0.01" value="1" aria-label="Function parameter">
+    <b id="paramValue" class="sample-count">1.00</b>
+    <label class="slider-label" for="windSlider">winding f</label>
+    <input id="windSlider" type="range" min="0" max="3" step="0.01" value="1" aria-label="Winding frequency">
+    <b id="windValue" class="sample-count">1.00</b>
+    <p class="pair-note" id="pairNote">Hard edges produce a sinc. The sinc sidelobes are the frequency-space cause of ringing.</p>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+  var WCX = 200;
+  var WCY = 200;
+  var WSCALE = 120;
+
+  var spNeg = V.makePlot({ w: 600, h: 380, l: 48, r: 16, t: 18, b: 40, xMin: -4, xMax: 4, yMin: -1.2, yMax: 1.2 });
+  var spPos = V.makePlot({ w: 600, h: 380, l: 48, r: 16, t: 18, b: 40, xMin: -4, xMax: 4, yMin: 0, yMax: 1.08 });
+  var sp = spPos;
+  var fr = V.makePlot({ w: 900, h: 240, l: 50, r: 16, t: 16, b: 38, xMin: -5, xMax: 5, yMin: 0, yMax: 1.08 });
+
+  V.buildAxes(fr, document.getElementById('frGrid'), document.getElementById('frAxes'), [-4, -2, 0, 2, 4], [0, 0.5, 1], { xAxisAtBottom: true });
+  document.getElementById('frGrid').appendChild(V.svgEl('line', {
+    x1: fr.x(-5), y1: fr.y(0), x2: fr.x(5), y2: fr.y(0)
+  }, 'zero'));
+
+  function buildSpatialAxes() {
+    var grid = document.getElementById('spGrid');
+    var axes = document.getElementById('spAxes');
+    grid.textContent = '';
+    axes.textContent = '';
+    var sine = mode === 'sine';
+    V.buildAxes(sp, grid, axes, [-4, -2, 0, 2, 4], sine ? [-1, 0, 1] : [0, 0.5, 1], { xAxisAtBottom: true });
+    grid.appendChild(V.svgEl('line', {
+      x1: sp.x(0), y1: sp.y(sp.yMax), x2: sp.x(0), y2: sp.y(sp.yMin)
+    }, 'zero'));
+    if (sine) {
+      grid.appendChild(V.svgEl('line', {
+        x1: sp.x(-4), y1: sp.y(0), x2: sp.x(4), y2: sp.y(0)
+      }, 'zero'));
+    }
+  }
+
+  function buildWoundGrid() {
+    var grid = document.getElementById('woundGrid');
+    [50, 100, 145].forEach(function (r) {
+      grid.appendChild(V.svgEl('circle', { cx: WCX, cy: WCY, r: r }, 'circle-grid'));
+    });
+    grid.appendChild(V.svgEl('line', { x1: 55, y1: WCY, x2: 345, y2: WCY }, 'circle-axis'));
+    grid.appendChild(V.svgEl('line', { x1: WCX, y1: 55, x2: WCX, y2: 345 }, 'circle-axis'));
+  }
+
+  var spatialCurve = document.getElementById('spatialCurve');
+  var spatialStems = document.getElementById('spatialStems');
+  var woundCurve = document.getElementById('woundCurve');
+  var woundDots = document.getElementById('woundDots');
+  var comDot = document.getElementById('comDot');
+  var spectrumCurve = document.getElementById('spectrumCurve');
+  var spectrumStems = document.getElementById('spectrumStems');
+  var slider = document.getElementById('paramSlider');
+  var paramLabel = document.getElementById('paramLabel');
+  var paramValue = document.getElementById('paramValue');
+  var windSlider = document.getElementById('windSlider');
+  var windValue = document.getElementById('windValue');
+  var pairNote = document.getElementById('pairNote');
+  var buttons = document.querySelectorAll('.fn');
+
+  var config = {
+    sine: { label: 'frequency', min: 0.5, max: 3, step: 0.01, value: 0.5,
+            note: 'A sine of f cycles per unit becomes two impulses at \u00b1f. This window is 8 units wide, so f = 0.5 is 4 cycles.' },
+    box: { label: 'width', min: 0.4, max: 3, step: 0.01, value: 1,
+           note: 'Hard edges produce a sinc. The sinc sidelobes are the frequency-space cause of ringing.' },
+    gaussian: { label: 'sigma', min: 0.15, max: 1.4, step: 0.01, value: 0.5,
+                note: 'A Gaussian is self-dual: smooth in space, smooth in frequency, so it does not ring.' },
+    triangle: { label: 'width', min: 0.4, max: 3, step: 0.01, value: 1,
+                note: 'A triangle is a box convolved with a box, so its spectrum is sinc \u00d7 sinc = sinc\u00b2.' },
+    comb: { label: 'spacing', min: 0.5, max: 2, step: 0.01, value: 1,
+            note: 'Sampling multiplies by a comb, which copies the spectrum at spacing 1/d.' }
+  };
+
+  var mode = 'box';
+  var param = config.box.value;
+  var winding = 1;
+
+  function sinc(z) {
+    if (Math.abs(z) < 1e-9) return 1;
+    return Math.sin(Math.PI * z) / (Math.PI * z);
+  }
+
+  function spatialValue(x) {
+    if (mode === 'sine') return Math.sin(2 * Math.PI * param * x);
+    if (mode === 'box') return Math.abs(x) <= param / 2 ? 1 : 0;
+    if (mode === 'gaussian') return Math.exp(-(x * x) / (2 * param * param));
+    if (mode === 'triangle') return Math.max(0, 1 - Math.abs(x) / param);
+    return 0;
+  }
+
+  function spectrumValue(f) {
+    if (mode === 'sine' || mode === 'comb') return 0;
+    if (mode === 'box') return Math.abs(sinc(f * param));
+    if (mode === 'gaussian') return Math.exp(-2 * Math.PI * Math.PI * param * param * f * f);
+    if (mode === 'triangle') {
+      var s = sinc(f * param);
+      return Math.abs(s * s);
+    }
+    return 0;
+  }
+
+  function drawSpatial() {
+    spatialCurve.setAttribute('d', '');
+    spatialStems.textContent = '';
+
+    if (mode === 'comb') {
+      var k = Math.ceil(-4 / param);
+      for (; k * param <= 4; k += 1) {
+        var x = k * param;
+        spatialStems.appendChild(V.svgEl('line', {
+          x1: sp.x(x), y1: sp.y(0), x2: sp.x(x), y2: sp.y(1)
+        }, 'spatial-stem'));
+        spatialStems.appendChild(V.svgEl('circle', {
+          cx: sp.x(x), cy: sp.y(1), r: 3
+        }, 'spatial-dot'));
+      }
+      return;
+    }
+
+    var points = [];
+    for (var x = -4; x <= 4.0001; x += 0.01) {
+      points.push([sp.x(x), sp.y(spatialValue(x))]);
+    }
+    spatialCurve.setAttribute('d', V.pathFromPoints(points));
+  }
+
+  function drawWound() {
+    woundCurve.setAttribute('d', '');
+    woundDots.textContent = '';
+
+    var sumX = 0;
+    var sumY = 0;
+    var count = 0;
+
+    if (mode === 'comb') {
+      var k = Math.ceil(-4 / param);
+      for (; k * param <= 4; k += 1) {
+        var x = k * param;
+        var angle = -2 * Math.PI * winding * x;
+        var px = WCX + WSCALE * Math.cos(angle);
+        var py = WCY + WSCALE * Math.sin(angle);
+        sumX += Math.cos(angle);
+        sumY += Math.sin(angle);
+        count += 1;
+        woundDots.appendChild(V.svgEl('circle', {
+          cx: px, cy: py, r: 3.2
+        }, 'wound-dot'));
+      }
+    } else {
+      var points = [];
+      for (var x = -4; x <= 4.0001; x += 0.004) {
+        var g = spatialValue(x);
+        var angle = -2 * Math.PI * winding * x;
+        sumX += g * Math.cos(angle);
+        sumY += g * Math.sin(angle);
+        count += 1;
+        points.push([WCX + g * WSCALE * Math.cos(angle), WCY + g * WSCALE * Math.sin(angle)]);
+      }
+      woundCurve.setAttribute('d', V.pathFromPoints(points));
+    }
+
+    if (count) {
+      comDot.setAttribute('cx', WCX + (sumX / count) * WSCALE);
+      comDot.setAttribute('cy', WCY + (sumY / count) * WSCALE);
+    }
+  }
+
+  function drawSpectrum() {
+    spectrumCurve.setAttribute('d', '');
+    spectrumStems.textContent = '';
+
+    if (mode === 'sine' || mode === 'comb') {
+      var freqs = [];
+      if (mode === 'sine') {
+        freqs = [-param, param];
+      } else {
+        var m = Math.ceil(-5 * param);
+        for (; m / param <= 5; m += 1) freqs.push(m / param);
+      }
+      for (var i = 0; i < freqs.length; i += 1) {
+        var f = freqs[i];
+        spectrumStems.appendChild(V.svgEl('line', {
+          x1: fr.x(f), y1: fr.y(0), x2: fr.x(f), y2: fr.y(1)
+        }, 'spectrum-stem'));
+        spectrumStems.appendChild(V.svgEl('circle', {
+          cx: fr.x(f), cy: fr.y(1), r: 3
+        }, 'spectrum-dot'));
+      }
+      return;
+    }
+
+    var points = [];
+    for (var f = -5; f <= 5.0001; f += 0.01) {
+      points.push([fr.x(f), fr.y(spectrumValue(f))]);
+    }
+    spectrumCurve.setAttribute('d', V.pathFromPoints(points));
+  }
+
+  function draw() {
+    drawSpatial();
+    drawWound();
+    drawSpectrum();
+    paramValue.textContent = param.toFixed(2);
+    windValue.textContent = winding.toFixed(2);
+    pairNote.textContent = config[mode].note;
+  }
+
+  function setMode(next) {
+    mode = next;
+    param = config[mode].value;
+    winding = mode === 'sine' ? param : (mode === 'comb' ? 0.6 : 1);
+    sp = mode === 'sine' ? spNeg : spPos;
+    paramLabel.textContent = config[mode].label;
+    slider.min = config[mode].min;
+    slider.max = config[mode].max;
+    slider.step = config[mode].step;
+    slider.value = param;
+    windSlider.value = winding;
+    for (var i = 0; i < buttons.length; i += 1) {
+      buttons[i].classList.toggle('active', buttons[i].getAttribute('data-mode') === mode);
+    }
+    slider.setAttribute('aria-label', config[mode].label);
+    buildSpatialAxes();
+    draw();
+  }
+
+  for (var i = 0; i < buttons.length; i += 1) {
+    buttons[i].addEventListener('click', function () {
+      setMode(this.getAttribute('data-mode'));
+    });
+  }
+
+  slider.addEventListener('input', function () {
+    param = parseFloat(slider.value);
+    draw();
+  });
+
+  windSlider.addEventListener('input', function () {
+    winding = parseFloat(windSlider.value);
+    windValue.textContent = winding.toFixed(2);
+    drawWound();
+  });
+
+  buildWoundGrid();
+  buildSpatialAxes();
+  draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sampling and reconstruction</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .diagram {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 100px 1fr 1fr;
+    grid-template-rows: 22px repeat(4, minmax(0, 1fr));
+    gap: 2px 10px;
+  }
+  .corner { min-height: 0; }
+  .colhead {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .rowlabel {
+    display: flex;
+    align-items: center;
+    padding-right: 4px;
+    color: var(--ink-soft);
+    font-family: var(--sans);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .rowlabel.comb { color: var(--accent); }
+  .rowlabel.samples { color: var(--accent); }
+  .rowlabel.recon { color: var(--accent-3); }
+  .cell {
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+  .cell svg { width: 100%; height: 100%; display: block; }
+  .signal-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+  .signal-fill { fill: var(--accent); fill-opacity: 0.12; }
+  .impulse { stroke: var(--accent); stroke-width: 1.5; }
+  .impulse-head { fill: var(--accent); }
+  .sample-stem { stroke: var(--accent); stroke-width: 1; opacity: 0.55; }
+  .sample-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 0.8; }
+  .sample-link { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.45; }
+  .replica-band { fill: var(--accent-2); fill-opacity: 0.12; stroke: var(--accent-2); stroke-width: 1.1; }
+  .base-band { fill: var(--accent); fill-opacity: 0.16; stroke: var(--accent); stroke-width: 1.6; }
+  .gray-band { fill: var(--muted); fill-opacity: 0.06; stroke: var(--muted); stroke-width: 1; opacity: 0.5; }
+  .box-filter { fill: var(--accent-3); fill-opacity: 0.08; stroke: var(--accent-3); stroke-width: 1.8; }
+  .recon-line { fill: none; stroke: var(--accent-3); stroke-width: 2; stroke-linejoin: round; }
+  .sinc-line { fill: none; stroke: var(--accent-3); stroke-width: 1; opacity: 0.22; }
+  .small-label { fill: var(--muted); font-family: var(--mono); font-size: 9px; }
+  .accent-label { fill: var(--accent); font-family: var(--mono); font-size: 9px; font-weight: 600; }
+  .rep-label { fill: var(--accent-2); font-family: var(--mono); font-size: 9px; font-weight: 600; }
+  .green-label { fill: var(--accent-3); font-family: var(--mono); font-size: 9px; font-weight: 600; }
+  .status { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .status.ok { color: var(--accent-3); }
+  .status.bad { color: var(--intensity); }
+  .readout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: baseline;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .readout b { color: var(--ink); font-weight: 600; }
+  .hint {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .sample-count { min-width: 4.5em; text-align: right; color: var(--ink); font-family: var(--mono); font-weight: 600; }
+  @media (max-width: 640px) {
+    .diagram { grid-template-columns: 70px 1fr 1fr; gap: 2px 6px; }
+    .rowlabel { font-size: 10px; }
+    .colhead { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Sampling</p>
+      <h1>Sampling and reconstruction</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> signal / samples</span>
+        <span><i class="swatch g"></i> replicas</span>
+        <span><i class="swatch c3"></i> reconstruction / box</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="diagram">
+    <div class="corner"></div>
+    <div class="colhead">space</div>
+    <div class="colhead">frequency</div>
+
+    <div class="rowlabel signal">signal f(x)</div>
+    <section class="cell"><svg id="signalSpace" viewBox="0 0 480 150"></svg></section>
+    <section class="cell"><svg id="signalFreq" viewBox="0 0 480 150"></svg></section>
+
+    <div class="rowlabel comb">&times; comb</div>
+    <section class="cell"><svg id="combSpace" viewBox="0 0 480 150"></svg></section>
+    <section class="cell"><svg id="combFreq" viewBox="0 0 480 150"></svg></section>
+
+    <div class="rowlabel samples">= samples</div>
+    <section class="cell"><svg id="samplesSpace" viewBox="0 0 480 150"></svg></section>
+    <section class="cell"><svg id="replicasFreq" viewBox="0 0 480 150"></svg></section>
+
+    <div class="rowlabel recon">reconstruct:<br>&times; sinc</div>
+    <section class="cell"><svg id="reconstructSpace" viewBox="0 0 480 150"></svg></section>
+    <section class="cell"><svg id="reconstructFreq" viewBox="0 0 480 150"></svg></section>
+  </div>
+
+  <footer class="controls">
+    <label class="slider-label" for="spacingSlider">spacing T</label>
+    <input id="spacingSlider" type="range" min="0.2" max="1" step="0.01" value="0.4" aria-label="Sampling spacing T">
+    <b id="tValue" class="sample-count">0.40 mm</b>
+    <div class="readout">
+      <span>fs <b id="fsValue">2.50 /mm</b></span>
+      <span>B <b>1.00 /mm</b></span>
+      <span id="aliasStatus" class="status ok">no aliasing</span>
+    </div>
+    <p class="hint">Multiplying by the comb creates replicas. Multiplying by the box keeps only the baseband; if the replicas overlap, the samples cannot distinguish them.</p>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+  var LEFT = 34;
+  var RIGHT = 466;
+  var TOP = 12;
+  var BOTTOM = 124;
+  var YMIN = -0.15;
+  var YMAX = 1.25;
+  var B = 1;
+  var spacing = 0.4;
+
+  function xS(x) { return LEFT + (x / 8) * (RIGHT - LEFT); }
+  function yS(v) { return BOTTOM - ((v - YMIN) / (YMAX - YMIN)) * (BOTTOM - TOP); }
+  function xF(f) { return LEFT + ((f + 5) / 10) * (RIGHT - LEFT); }
+  function yF(v) { return BOTTOM - (v / 1.1) * (BOTTOM - TOP); }
+
+  function text(svg, x, y, value, cls, anchor) {
+    var node = V.svgEl('text', { x: x, y: y, 'text-anchor': anchor || 'start' }, cls);
+    node.textContent = value;
+    svg.appendChild(node);
+  }
+
+  function spaceAxes(svg) {
+    svg.appendChild(V.svgEl('line', { x1: LEFT, y1: yS(0), x2: RIGHT, y2: yS(0) }, 'axis'));
+    [0, 2, 4, 6, 8].forEach(function (t) {
+      svg.appendChild(V.svgEl('line', { x1: xS(t), y1: yS(0), x2: xS(t), y2: yS(0) + 4 }, 'tick'));
+      text(svg, xS(t), yS(0) + 14, String(t), 'tick-label', 'middle');
+    });
+    text(svg, RIGHT, yS(0) + 27, 'x', 'axis-label', 'end');
+  }
+
+  function freqAxes(svg) {
+    svg.appendChild(V.svgEl('line', { x1: LEFT, y1: BOTTOM, x2: RIGHT, y2: BOTTOM }, 'axis'));
+    [-5, -2.5, 0, 2.5, 5].forEach(function (f) {
+      svg.appendChild(V.svgEl('line', { x1: xF(f), y1: BOTTOM, x2: xF(f), y2: BOTTOM + 4 }, 'tick'));
+      text(svg, xF(f), BOTTOM + 14, String(f).replace('-', '\u2212'), 'tick-label', 'middle');
+    });
+  }
+
+  function signal(x) {
+    return 0.5
+      + 0.28 * Math.cos(2 * Math.PI * 0.35 * x + 0.4)
+      + 0.18 * Math.cos(2 * Math.PI * 0.75 * x + 2.0)
+      + 0.08 * Math.cos(2 * Math.PI * 0.95 * x + 1.0);
+  }
+
+  function sinc(u) {
+    if (Math.abs(u) < 1e-9) return 1;
+    return Math.sin(Math.PI * u) / (Math.PI * u);
+  }
+
+  function band(f, center) {
+    var d = Math.abs(f - center);
+    if (d >= B) return 0;
+    return 0.5 * (1 + Math.cos(Math.PI * d / B));
+  }
+
+  function bandPath(center) {
+    var points = [];
+    for (var i = 0; i <= 80; i += 1) {
+      var f = center - B + (2 * B) * i / 80;
+      points.push([xF(f), yF(band(f, center))]);
+    }
+    var d = V.pathFromPoints(points);
+    d += ' L ' + xF(center + B) + ' ' + yF(0) + ' L ' + xF(center - B) + ' ' + yF(0) + ' Z';
+    return d;
+  }
+
+  function impulseSpace(svg, x) {
+    svg.appendChild(V.svgEl('line', { x1: x, y1: yS(0), x2: x, y2: yS(1) }, 'impulse'));
+    svg.appendChild(V.svgEl('path', {
+      d: 'M ' + (x - 3) + ' ' + (yS(1) + 5) + ' L ' + (x + 3) + ' ' + (yS(1) + 5) + ' L ' + x + ' ' + yS(1) + ' Z'
+    }, 'impulse-head'));
+  }
+
+  function impulseFreq(svg, x) {
+    svg.appendChild(V.svgEl('line', { x1: x, y1: yF(0), x2: x, y2: yF(1) }, 'impulse'));
+    svg.appendChild(V.svgEl('path', {
+      d: 'M ' + (x - 3) + ' ' + (yF(1) + 5) + ' L ' + (x + 3) + ' ' + (yF(1) + 5) + ' L ' + x + ' ' + yF(1) + ' Z'
+    }, 'impulse-head'));
+  }
+
+  function samplePositions() {
+    var list = [];
+    var count = Math.floor(8 / spacing);
+    for (var k = 0; k <= count; k += 1) list.push(k * spacing);
+    return list;
+  }
+
+  function render() {
+    var fs = 1 / spacing;
+    var samples = samplePositions();
+
+    var signalSpace = document.getElementById('signalSpace');
+    signalSpace.textContent = '';
+    spaceAxes(signalSpace);
+    var signalPts = [];
+    for (var x = 0; x <= 8.0001; x += 0.01) signalPts.push([xS(x), yS(signal(x))]);
+    signalSpace.appendChild(V.svgEl('path', { d: V.pathFromPoints(signalPts) }, 'signal-line'));
+
+    var signalFreq = document.getElementById('signalFreq');
+    signalFreq.textContent = '';
+    freqAxes(signalFreq);
+    signalFreq.appendChild(V.svgEl('path', { d: bandPath(0) }, 'base-band'));
+    [ -B, B ].forEach(function (f) {
+      signalFreq.appendChild(V.svgEl('line', { x1: xF(f), y1: yF(1.02), x2: xF(f), y2: yF(0), 'stroke-dasharray': '3 3' }, 'zero'));
+    });
+    text(signalFreq, xF(-B) - 3, yF(1.08), '\u2212B', 'small-label', 'end');
+    text(signalFreq, xF(B) + 3, yF(1.08), 'B = 1.00 /mm', 'small-label', 'start');
+
+    var combSpace = document.getElementById('combSpace');
+    combSpace.textContent = '';
+    spaceAxes(combSpace);
+    samples.forEach(function (x) { impulseSpace(combSpace, xS(x)); });
+    text(combSpace, xS(spacing / 2), yS(1.18), 'T = ' + spacing.toFixed(2) + ' mm', 'accent-label', 'middle');
+
+    var combFreq = document.getElementById('combFreq');
+    combFreq.textContent = '';
+    freqAxes(combFreq);
+    for (var m = Math.ceil(-5 / fs); m <= Math.floor(5 / fs); m += 1) {
+      impulseFreq(combFreq, xF(m * fs));
+    }
+    text(combFreq, xF(0), yF(0.92), 'fs = ' + fs.toFixed(2) + ' /mm', 'accent-label', 'middle');
+
+    var samplesSpace = document.getElementById('samplesSpace');
+    samplesSpace.textContent = '';
+    spaceAxes(samplesSpace);
+    var sampledPts = [];
+    samples.forEach(function (x) {
+      var y = signal(x);
+      sampledPts.push([xS(x), yS(y)]);
+      samplesSpace.appendChild(V.svgEl('line', { x1: xS(x), y1: yS(0), x2: xS(x), y2: yS(y) }, 'sample-stem'));
+      samplesSpace.appendChild(V.svgEl('circle', { cx: xS(x), cy: yS(y), r: 3 }, 'sample-dot'));
+    });
+    samplesSpace.appendChild(V.svgEl('path', { d: V.pathFromPoints(sampledPts) }, 'sample-link'));
+
+    var replicasFreq = document.getElementById('replicasFreq');
+    replicasFreq.textContent = '';
+    freqAxes(replicasFreq);
+    for (var m = -3; m <= 3; m += 1) {
+      if (m === 0) continue;
+      var center = m * fs;
+      if (center - B <= 5 && center + B >= -5) {
+        replicasFreq.appendChild(V.svgEl('path', { d: bandPath(center) }, 'replica-band'));
+      }
+    }
+    replicasFreq.appendChild(V.svgEl('path', { d: bandPath(0) }, 'base-band'));
+    if (fs <= 5) text(replicasFreq, xF(fs), yF(1.08), 'replica', 'rep-label', 'middle');
+    text(replicasFreq, xF(-5) + 2, yF(0.16), 'replicas at m\u00b7fs', 'small-label', 'start');
+
+    var reconSpace = document.getElementById('reconstructSpace');
+    reconSpace.textContent = '';
+    spaceAxes(reconSpace);
+    samples.forEach(function (xk) {
+      var pts = [];
+      for (var x = 0; x <= 8.0001; x += 0.02) {
+        pts.push([xS(x), yS(signal(xk) * sinc((x - xk) / spacing))]);
+      }
+      reconSpace.appendChild(V.svgEl('path', { d: V.pathFromPoints(pts) }, 'sinc-line'));
+    });
+    var reconPts = [];
+    for (var x = 0; x <= 8.0001; x += 0.01) {
+      var value = 0;
+      samples.forEach(function (xk) { value += signal(xk) * sinc((x - xk) / spacing); });
+      reconPts.push([xS(x), yS(value)]);
+    }
+    reconSpace.appendChild(V.svgEl('path', { d: V.pathFromPoints(reconPts) }, 'recon-line'));
+    samples.forEach(function (x) {
+      reconSpace.appendChild(V.svgEl('circle', { cx: xS(x), cy: yS(signal(x)), r: 2.8 }, 'sample-dot'));
+    });
+
+    var reconFreq = document.getElementById('reconstructFreq');
+    reconFreq.textContent = '';
+    freqAxes(reconFreq);
+    var boxHalf = fs / 2;
+    reconFreq.appendChild(V.svgEl('rect', {
+      x: xF(-boxHalf), y: yF(1), width: xF(boxHalf) - xF(-boxHalf), height: yF(0) - yF(1)
+    }, 'box-filter'));
+    for (var m = -3; m <= 3; m += 1) {
+      if (m === 0) continue;
+      var center = m * fs;
+      if (center - B <= 5 && center + B >= -5) {
+        reconFreq.appendChild(V.svgEl('path', { d: bandPath(center) }, 'gray-band'));
+      }
+    }
+    reconFreq.appendChild(V.svgEl('path', { d: bandPath(0) }, 'base-band'));
+    text(reconFreq, xF(-boxHalf) + 3, yF(1.02), 'box', 'green-label', 'start');
+    text(reconFreq, xF(boxHalf), yF(0.18), 'fs/2', 'green-label', 'middle');
+
+    var alias = fs < 2 * B;
+    document.getElementById('tValue').textContent = spacing.toFixed(2) + ' mm';
+    document.getElementById('fsValue').textContent = fs.toFixed(2) + ' /mm';
+    var status = document.getElementById('aliasStatus');
+    status.textContent = alias ? 'aliasing' : 'no aliasing';
+    status.className = 'status ' + (alias ? 'bad' : 'ok');
+  }
+
+  document.getElementById('spacingSlider').addEventListener('input', function () {
+    spacing = parseFloat(this.value);
+    this.setAttribute('aria-valuetext', 'spacing ' + spacing.toFixed(2) + ' millimetres');
+    render();
+  });
+
+  render();
+</script>
+</body>
+</html>

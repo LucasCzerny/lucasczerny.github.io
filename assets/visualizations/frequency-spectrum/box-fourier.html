@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Box and sinc Fourier pair</title>
+<link rel="stylesheet" href="../shared/viz.css">
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Fourier transform</p>
+      <h1>Box and sinc Fourier pair</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> time domain</span>
+        <span><i class="swatch g"></i> frequency domain</span>
+      </div>
+    </div>
+    <div class="readout">
+      <span>&#964; <b id="widthValue">1.00</b></span>
+      <span class="sep">&middot;</span>
+      <span>first zero <b id="zeroValue">1.00</b></span>
+    </div>
+  </header>
+
+  <section class="plot top" aria-label="Box function in time">
+    <svg id="timePlot" viewBox="0 0 800 290" role="img" aria-labelledby="timeTitle timeDesc">
+      <title id="timeTitle">Box function in time</title>
+      <desc id="timeDesc">A box of height one and variable width centered at zero.</desc>
+      <defs><clipPath id="clipTop"><rect x="46" y="20" width="736" height="234"></rect></clipPath></defs>
+      <g id="timeGrid"></g>
+      <g clip-path="url(#clipTop)"><path id="boxPath" class="box-f"></path></g>
+      <g id="timeAxes"></g>
+      <text x="56" y="34" class="label-muted" text-anchor="start">g(t)</text>
+      <text x="780" y="34" class="axis-label" text-anchor="end">t</text>
+    </svg>
+  </section>
+
+  <section class="plot bottom" aria-label="Sinc function in frequency">
+    <svg id="freqPlot" viewBox="0 0 800 300" role="img" aria-labelledby="freqTitle freqDesc">
+      <title id="freqTitle">Sinc function in frequency</title>
+      <desc id="freqDesc">The Fourier transform of a box is a sinc; narrower boxes give wider spectra.</desc>
+      <defs><clipPath id="clipBottom"><rect x="46" y="20" width="736" height="246"></rect></clipPath></defs>
+      <g id="freqGrid"></g>
+      <g clip-path="url(#clipBottom)">
+        <path id="sincPath" class="curve curve-2"></path>
+        <line id="zeroLine" class="zero" x1="46" y1="0" x2="782" y2="0"></line>
+        <line id="zeroMarkLeft" class="plateau"></line>
+        <line id="zeroMarkRight" class="plateau"></line>
+      </g>
+      <g id="freqAxes"></g>
+      <text x="56" y="34" class="label-muted" text-anchor="start">G(f)</text>
+      <text x="780" y="34" class="axis-label" text-anchor="end">f</text>
+      <text id="zeroLabel" class="label-mono" text-anchor="middle">1/&#964;</text>
+    </svg>
+  </section>
+
+  <footer class="controls">
+    <label class="slider-label" for="width">width &#964;</label>
+    <input id="width" type="range" min="0.5" max="2" step="0.01" value="1" aria-label="Box width">
+    <button id="reset" type="button">Reset</button>
+    <p class="hint">Narrower box in time gives a wider sinc in frequency.</p>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+
+  var timePlot = V.makePlot({ w: 800, h: 290, l: 46, r: 18, t: 20, b: 36, xMin: -2, xMax: 2, yMax: 1.25 });
+  var freqPlot = V.makePlot({ w: 800, h: 300, l: 46, r: 18, t: 20, b: 34, xMin: -4, xMax: 4, yMin: -0.5, yMax: 1.2 });
+
+  V.buildAxes(timePlot, document.getElementById('timeGrid'), document.getElementById('timeAxes'), [-2, -1, 0, 1, 2], [0, 0.5, 1]);
+  V.buildAxes(freqPlot, document.getElementById('freqGrid'), document.getElementById('freqAxes'), [-4, -3, -2, -1, 0, 1, 2, 3, 4], [-0.5, 0, 0.5, 1], { xAxisAtBottom: true });
+
+  document.getElementById('freqGrid').appendChild(V.svgEl('line', {
+    x1: freqPlot.x(-4), y1: freqPlot.y(0), x2: freqPlot.x(4), y2: freqPlot.y(0)
+  }, 'zero'));
+
+  var boxPath = document.getElementById('boxPath');
+  var sincPath = document.getElementById('sincPath');
+  var zeroLine = document.getElementById('zeroLine');
+  var zeroMarkLeft = document.getElementById('zeroMarkLeft');
+  var zeroMarkRight = document.getElementById('zeroMarkRight');
+  var zeroLabel = document.getElementById('zeroLabel');
+  var widthInput = document.getElementById('width');
+  var widthValue = document.getElementById('widthValue');
+  var zeroValue = document.getElementById('zeroValue');
+  var resetButton = document.getElementById('reset');
+
+  function sinc(x) {
+    if (Math.abs(x) < 1e-9) return 1;
+    return Math.sin(Math.PI * x) / (Math.PI * x);
+  }
+
+  function render() {
+    var width = parseFloat(widthInput.value);
+    var zero = 1 / width;
+
+    boxPath.setAttribute('d', V.boxPath(timePlot, -width / 2, width / 2, 1));
+
+    var points = [];
+    for (var f = -4; f <= 4.0001; f += 0.01) {
+      points.push([freqPlot.x(f), freqPlot.y(sinc(width * f))]);
+    }
+    sincPath.setAttribute('d', V.pathFromPoints(points));
+
+    zeroMarkLeft.setAttribute('x1', freqPlot.x(-zero));
+    zeroMarkLeft.setAttribute('x2', freqPlot.x(-zero));
+    zeroMarkLeft.setAttribute('y1', freqPlot.y(-0.5));
+    zeroMarkLeft.setAttribute('y2', freqPlot.y(1.2));
+    zeroMarkRight.setAttribute('x1', freqPlot.x(zero));
+    zeroMarkRight.setAttribute('x2', freqPlot.x(zero));
+    zeroMarkRight.setAttribute('y1', freqPlot.y(-0.5));
+    zeroMarkRight.setAttribute('y2', freqPlot.y(1.2));
+    zeroLabel.setAttribute('x', freqPlot.x(zero));
+    zeroLabel.setAttribute('y', freqPlot.y(1.2) + 14);
+
+    zeroLine.setAttribute('y1', freqPlot.y(0));
+    zeroLine.setAttribute('y2', freqPlot.y(0));
+
+    widthValue.textContent = width.toFixed(2);
+    zeroValue.textContent = zero.toFixed(2);
+    widthInput.setAttribute('aria-valuetext', 'width ' + width.toFixed(2) + ', first zero ' + zero.toFixed(2));
+  }
+
+  widthInput.addEventListener('input', render);
+  resetButton.addEventListener('click', function () {
+    widthInput.value = '1';
+    render();
+  });
+
+  render();
+</script>
+</body>
+</html>

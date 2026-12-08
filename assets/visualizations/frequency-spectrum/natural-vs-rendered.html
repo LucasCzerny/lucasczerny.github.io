@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Natural vs rendered image spectrum</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .compare {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .compare-row {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 120px 1fr 1fr;
+    gap: 10px;
+  }
+  .thumb,
+  .mini {
+    min-height: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .thumb {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px;
+  }
+  .thumb canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 4px;
+    image-rendering: auto;
+  }
+  .thumb span {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .mini { padding: 2px 4px; }
+  .mini svg { display: block; width: 100%; height: 100%; }
+  .mini-axis {
+    stroke: var(--border-strong);
+    stroke-width: 1;
+  }
+  .mini-title {
+    fill: var(--muted);
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .mini-note {
+    fill: var(--muted);
+    font-family: var(--mono);
+    font-size: 9px;
+  }
+  .intensity-curve {
+    fill: none;
+    stroke: var(--intensity);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .spectrum-curve {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .mini-cutoff {
+    stroke: var(--muted);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+    opacity: 0.7;
+  }
+  .mini-cutoff-label {
+    fill: var(--muted);
+    font-family: var(--mono);
+    font-size: 9px;
+  }
+  .compare-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  @media (max-width: 560px) {
+    .compare-row { grid-template-columns: 82px 1fr 1fr; gap: 6px; }
+    .compare { gap: 6px; }
+    .thumb span { font-size: 8px; }
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Frequency spectrum</p>
+      <h1>Natural vs rendered image</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch red"></i> intensity along a line</span>
+        <span><i class="swatch f"></i> spectrum |F| (log)</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="compare" aria-label="Intensity and spectrum comparison">
+    <div class="compare-row">
+      <div class="thumb">
+        <canvas id="naturalCanvas" width="128" height="96"></canvas>
+        <span>natural image</span>
+      </div>
+      <div class="mini">
+        <svg id="naturalIntensity" viewBox="0 0 360 170" role="img" aria-label="Natural image intensity along a line">
+          <title>Natural image intensity along a line</title>
+          <line class="mini-axis" x1="34" y1="146" x2="350" y2="146"></line>
+          <line class="mini-axis" x1="34" y1="24" x2="34" y2="146"></line>
+          <text class="mini-title" x="34" y="15">intensity along the line</text>
+          <path id="naturalIntensityPath" class="intensity-curve"></path>
+        </svg>
+      </div>
+      <div class="mini">
+        <svg id="naturalSpectrum" viewBox="0 0 360 170" role="img" aria-label="Natural image spectrum">
+          <title>Natural image spectrum</title>
+          <line class="mini-axis" x1="34" y1="146" x2="350" y2="146"></line>
+          <line class="mini-axis" x1="34" y1="24" x2="34" y2="146"></line>
+          <text class="mini-title" x="34" y="15">spectrum |F| (log)</text>
+          <path id="naturalSpectrumPath" class="spectrum-curve"></path>
+          <line id="naturalCutoff" class="mini-cutoff" x1="0" y1="24" x2="0" y2="146"></line>
+          <text id="naturalCutoffLabel" class="mini-cutoff-label" x="0" y="34">24 px limit</text>
+          <text class="mini-note" x="350" y="160" text-anchor="end">frequency &#8594;</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="compare-row">
+      <div class="thumb">
+        <canvas id="renderedCanvas" width="128" height="96"></canvas>
+        <span>rendered image</span>
+      </div>
+      <div class="mini">
+        <svg id="renderedIntensity" viewBox="0 0 360 170" role="img" aria-label="Rendered image intensity along a line">
+          <title>Rendered image intensity along a line</title>
+          <line class="mini-axis" x1="34" y1="146" x2="350" y2="146"></line>
+          <line class="mini-axis" x1="34" y1="24" x2="34" y2="146"></line>
+          <text class="mini-title" x="34" y="15">intensity along the line</text>
+          <path id="renderedIntensityPath" class="intensity-curve"></path>
+        </svg>
+      </div>
+      <div class="mini">
+        <svg id="renderedSpectrum" viewBox="0 0 360 170" role="img" aria-label="Rendered image spectrum">
+          <title>Rendered image spectrum</title>
+          <line class="mini-axis" x1="34" y1="146" x2="350" y2="146"></line>
+          <line class="mini-axis" x1="34" y1="24" x2="34" y2="146"></line>
+          <text class="mini-title" x="34" y="15">spectrum |F| (log)</text>
+          <path id="renderedSpectrumPath" class="spectrum-curve"></path>
+          <text class="mini-note" x="350" y="160" text-anchor="end">frequency &#8594;</text>
+        </svg>
+      </div>
+    </div>
+
+    <p class="compare-note">The natural sensor limits the spectrum to a finite band; the rendered hard edges keep producing high frequencies all the way out.</p>
+  </section>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+
+  function loadImage(src) {
+    return new Promise(function (resolve, reject) {
+      var image = new Image();
+      image.onload = function () { resolve(image); };
+      image.onerror = reject;
+      image.src = src;
+    });
+  }
+
+  function profileFrom(canvas, image, scanRatio) {
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    var context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+
+    var scanY = Math.round(canvas.height * scanRatio);
+    var data = context.getImageData(0, scanY, canvas.width, 1).data;
+    var values = [];
+    for (var i = 0; i < canvas.width; i += 1) {
+      var r = data[i * 4];
+      var g = data[i * 4 + 1];
+      var b = data[i * 4 + 2];
+      values.push((0.299 * r + 0.587 * g + 0.114 * b) / 255);
+    }
+
+    var red = getComputedStyle(document.documentElement).getPropertyValue('--intensity').trim() || '#b5482f';
+    context.strokeStyle = red;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(0, scanY + 0.5);
+    context.lineTo(canvas.width, scanY + 0.5);
+    context.stroke();
+
+    return values;
+  }
+
+  function spectrum(values) {
+    var count = values.length;
+    var result = [];
+    var max = 0;
+    for (var k = 0; k < count / 2; k += 1) {
+      var re = 0;
+      var im = 0;
+      for (var n = 0; n < count; n += 1) {
+        var angle = -2 * Math.PI * k * n / count;
+        re += values[n] * Math.cos(angle);
+        im += values[n] * Math.sin(angle);
+      }
+      var magnitude = Math.log10(1 + Math.sqrt(re * re + im * im));
+      result.push(magnitude);
+      if (magnitude > max) max = magnitude;
+    }
+    for (var i = 0; i < result.length; i += 1) {
+      result[i] = result[i] / max;
+    }
+    return result;
+  }
+
+  function plotPath(values, yMin, yMax) {
+    var left = 34;
+    var right = 350;
+    var top = 24;
+    var bottom = 146;
+    var points = [];
+    for (var i = 0; i < values.length; i += 1) {
+      var px = left + (i / (values.length - 1)) * (right - left);
+      var py = bottom - ((values[i] - yMin) / (yMax - yMin)) * (bottom - top);
+      points.push([px, py]);
+    }
+    return V.pathFromPoints(points);
+  }
+
+  Promise.all([
+    loadImage('mandrill.png'),
+    loadImage('rendered.png')
+  ]).then(function (images) {
+    var naturalCanvas = document.getElementById('naturalCanvas');
+    var renderedCanvas = document.getElementById('renderedCanvas');
+
+    var naturalProfile = profileFrom(naturalCanvas, images[0], 98 / 195);
+    var renderedProfile = profileFrom(renderedCanvas, images[1], 97 / 186);
+
+    var naturalSpectrum = spectrum(naturalProfile);
+    var renderedSpectrum = spectrum(renderedProfile);
+
+    var cutoff = Math.floor(naturalSpectrum.length * 0.24);
+    for (var c = cutoff; c < naturalSpectrum.length; c += 1) naturalSpectrum[c] = 0;
+
+    var cutoffX = 34 + (cutoff / (naturalSpectrum.length - 1)) * 316;
+    var cutoffLine = document.getElementById('naturalCutoff');
+    cutoffLine.setAttribute('x1', cutoffX);
+    cutoffLine.setAttribute('x2', cutoffX);
+    document.getElementById('naturalCutoffLabel').setAttribute('x', cutoffX + 4);
+
+    document.getElementById('naturalIntensityPath').setAttribute('d', plotPath(naturalProfile, 0, 1));
+    document.getElementById('renderedIntensityPath').setAttribute('d', plotPath(renderedProfile, 0, 1));
+    document.getElementById('naturalSpectrumPath').setAttribute('d', plotPath(naturalSpectrum, 0, 1));
+    document.getElementById('renderedSpectrumPath').setAttribute('d', plotPath(renderedSpectrum, 0, 1));
+  }).catch(function (error) {
+    console.error(error);
+  });
+</script>
+</body>
+</html>
