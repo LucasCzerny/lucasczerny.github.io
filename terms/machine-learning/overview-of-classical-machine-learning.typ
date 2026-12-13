@@ -14,7 +14,7 @@ on complex datasets. Again, $bold(w)$ is just a point.
 
 #link("bayesian-linear-regression.html")[Bayesian Linear Regression] places a normal distribution over the weights instead of just returning a single point for $bold(w)$.
 
-#link("gaussian-processes.html")[Gaussian Processes] ... ?
+#link("gaussian-processes.html")[Gaussian Processes] has the advantage of not requiring you to calculate a weight vector $bold(w)$, instead just allowing you to directly calculate $p(t_(N+1) | ...)$ for a new training point.
 
 #link("maximum-margin-classifiers.html")[Maximum Margin Classifiers] are sparse kernel machines, which need the entire data set only during the training. It can be discareded later.
 In the case of SVM, we only need the support vectors for prediction.
