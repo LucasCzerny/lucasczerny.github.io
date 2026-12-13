@@ -143,7 +143,11 @@
     ctx.fillStyle = '#b03a31';
     ctx.font = 'italic 16px "Iowan Old Style", Georgia, serif';
     ctx.fillText('ξ > 0', sx(0.38), sy(mean(0.38) + 0.22));
-    ctx.fillText('ξ̂ > 0', sx(0.38), sy(mean(0.38) - 0.26));
+    ctx.fillText('ξ̂ > 0', sx(xp) + 12, sy((lower + yp) / 2));
+
+    ctx.fillStyle = ink;
+    ctx.font = 'italic 15px "Iowan Old Style", Georgia, serif';
+    ctx.fillText('training point', sx(xp) + 12, sy(yp) + 16);
   }
 
   draw();

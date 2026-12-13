@@ -23,7 +23,7 @@ K += self.noise_variance * np.eye(n)
 Next, it solves $bold(alpha) = K^(-1) bold(y)$. $bold(y)$ are the target function values (called $bold(t)$ in the theory note), including noise. This product solves the mean of the distribution used for new
 target function values:
 
-$ p(t_* | x_*, bold(x), bold(t), beta) = cal(N)(t_* | m(x_*), sigma^2(x_*)) y $
+$ p(t_* | x_*, bold(x), bold(t), beta) = cal(N)(t_* | m(x_*), sigma^2(x_*)) $
 
 with
 

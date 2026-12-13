@@ -136,7 +136,7 @@ where $epsilon$ defines the size of the "insensitive" region, where the error is
 
 We now minimize the regularized, $epsilon$-insensitive error function
 
-$ C sum_(n=1)^N E_e(y(x_n) - t_n) frac(1, 2) norm(bold(w))^2 , $
+$ C sum_(n=1)^N E_e (y(x_n) - t_n) frac(1, 2) norm(bold(w))^2 , $
 
 where $C > 0$ is the inverse regularization parameter, which denotes the strength of the regularization.
 
@@ -149,6 +149,8 @@ Let's introduce slack variables again. We need two per data point this time:
     title: "Epsilon-insensitive tube",
     style: "width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;",
 ))
+
+The blue dot is a training observation outside the tube. Its vertical distance to the tube is the slack, so it contributes the corresponding slack term to the loss.
 
 The error function can now be rewritten as
 
