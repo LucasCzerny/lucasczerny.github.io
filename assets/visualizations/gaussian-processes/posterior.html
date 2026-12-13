@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaussian process posterior</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .figure {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .figure canvas {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    margin: auto;
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <div class="figure">
+    <canvas id="figure" width="900" height="620" role="img" aria-label="Four Gaussian process panels. The first shows prior function samples. The following panels show the posterior mean, uncertainty band, and function samples after 2, 5, and 14 observations."></canvas>
+  </div>
+</main>
+<script src="../shared/viz.js"></script>
+<script>
+  var canvas = document.getElementById('figure');
+  var ctx = canvas.getContext('2d');
+  var css = getComputedStyle(document.documentElement);
+  function token(name, fallback) {
+    return (css.getPropertyValue(name) || fallback).trim() || fallback;
+  }
+  var ink = token('--ink', '#1d2025');
+  var muted = token('--muted', '#6c717a');
+  var border = token('--border', '#e6e1d7');
+  var surface = token('--surface', '#ffffff');
+  var accent = token('--accent', '#2d5f8a');
+
+  var LENGTH = 0.18;
+  var SIGNAL = 1.0;
+  var NOISE = 0.01;
+
+  var DATA = [
+    [0.08, 0.45],
+    [0.15, 0.75],
+    [0.22, 1.00],
+    [0.30, 0.85],
+    [0.42, -0.55],
+    [0.50, -0.95],
+    [0.58, -0.90],
+    [0.65, -0.35],
+    [0.72, 0.45],
+    [0.78, 0.90],
+    [0.86, 0.75],
+    [0.92, 0.40],
+    [0.98, 0.05],
+    [0.18, 0.95]
+  ];
+  var COUNTS = [0, 2, 5, 14];
+
+  function kernel(a, b) {
+    var d = (a - b) / LENGTH;
+    return SIGNAL * Math.exp(-0.5 * d * d);
+  }
+
+  function solve(A, b) {
+    var n = b.length;
+    var m = [];
+    for (var i = 0; i < n; i += 1) {
+      m.push(A[i].slice());
+      m[i].push(b[i]);
+    }
+    for (var col = 0; col < n; col += 1) {
+      var pivot = col;
+      for (var r = col + 1; r < n; r += 1) {
+        if (Math.abs(m[r][col]) > Math.abs(m[pivot][col])) pivot = r;
+      }
+      var tmp = m[col];
+      m[col] = m[pivot];
+      m[pivot] = tmp;
+      var pv = m[col][col] || 1e-12;
+      for (var j = 0; j < n + 1; j += 1) m[col][j] /= pv;
+      for (var r2 = 0; r2 < n; r2 += 1) {
+        if (r2 === col) continue;
+        var f = m[r2][col];
+        for (var j2 = 0; j2 < n + 1; j2 += 1) m[r2][j2] -= f * m[col][j2];
+      }
+    }
+    return m.map(function (row) { return row[n]; });
+  }
+
+  function cholesky(A) {
+    var n = A.length;
+    var L = [];
+    for (var i = 0; i < n; i += 1) {
+      L.push(new Array(n).fill(0));
+    }
+    for (var i2 = 0; i2 < n; i2 += 1) {
+      for (var j = 0; j <= i2; j += 1) {
+        var sum = A[i2][j];
+        for (var k = 0; k < j; k += 1) sum -= L[i2][k] * L[j][k];
+        if (i2 === j) L[i2][j] = Math.sqrt(Math.max(sum, 1e-10));
+        else L[i2][j] = sum / L[j][j];
+      }
+    }
+    return L;
+  }
+
+  function mulberry32(seed) {
+    return function () {
+      seed |= 0;
+      seed = (seed + 0x6d2b79f5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function gaussian(rng) {
+    var u = Math.max(rng(), 1e-9);
+    var v = rng();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  function prepare(n) {
+    var xs = [];
+    var ts = [];
+    for (var i = 0; i < n; i += 1) {
+      xs.push(DATA[i][0]);
+      ts.push(DATA[i][1]);
+    }
+    var K = [];
+    for (var a = 0; a < n; a += 1) {
+      K.push([]);
+      for (var b = 0; b < n; b += 1) {
+        K[a].push(kernel(xs[a], xs[b]) + (a === b ? NOISE : 0));
+      }
+    }
+    return { xs: xs, ts: ts, K: K };
+  }
+
+  function posteriorAt(model, x) {
+    var n = model.xs.length;
+    if (n === 0) return { mean: 0, variance: SIGNAL };
+    var ks = [];
+    for (var i = 0; i < n; i += 1) ks.push(kernel(x, model.xs[i]));
+    var alpha = solve(model.K, model.ts);
+    var mean = 0;
+    for (var j = 0; j < n; j += 1) mean += ks[j] * alpha[j];
+    var v = solve(model.K, ks);
+    var variance = kernel(x, x);
+    for (var k = 0; k < n; k += 1) variance -= ks[k] * v[k];
+    return { mean: mean, variance: Math.max(variance, 1e-8) };
+  }
+
+  function sampleFunctions(model, count, grid) {
+    var n = grid.length;
+    var means = [];
+    var Kgg = [];
+    for (var i = 0; i < n; i += 1) {
+      var p = posteriorAt(model, grid[i]);
+      means.push(p.mean);
+      Kgg.push([]);
+      for (var j = 0; j < n; j += 1) Kgg[i].push(kernel(grid[i], grid[j]));
+    }
+    if (model.xs.length > 0) {
+      var nObs = model.xs.length;
+      var Kng = [];
+      for (var a = 0; a < nObs; a += 1) {
+        Kng.push([]);
+        for (var b = 0; b < n; b += 1) Kng[a].push(kernel(model.xs[a], grid[b]));
+      }
+      for (var c = 0; c < n; c += 1) {
+        var col = [];
+        for (var d = 0; d < nObs; d += 1) col.push(Kng[d][c]);
+        var solved = solve(model.K, col);
+        for (var e = 0; e < n; e += 1) {
+          var dot = 0;
+          for (var f = 0; f < nObs; f += 1) dot += Kng[f][e] * solved[f];
+          Kgg[c][e] -= dot;
+        }
+      }
+    }
+    for (var q = 0; q < n; q += 1) Kgg[q][q] += 1e-8;
+    var L = cholesky(Kgg);
+    var rng = mulberry32(400 + model.xs.length * 13);
+    var samples = [];
+    for (var s = 0; s < count; s += 1) {
+      var z = [];
+      for (var z1 = 0; z1 < n; z1 += 1) z.push(gaussian(rng));
+      var values = [];
+      for (var row = 0; row < n; row += 1) {
+        var val = means[row];
+        for (var k2 = 0; k2 <= row; k2 += 1) val += L[row][k2] * z[k2];
+        values.push(val);
+      }
+      samples.push(values);
+    }
+    return samples;
+  }
+
+  function plotBox(px, py) {
+    return { x: px + 45, y: py + 18, w: 330, h: 230 };
+  }
+
+  function sx(box, x) { return box.x + x * box.w; }
+  function sy(box, y) { return box.y + box.h - ((y + 1.5) / 3.1) * box.h; }
+
+  function drawAxes(box) {
+    ctx.save();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box.x, box.y, box.w, box.h);
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 0.8;
+    [-1, 0, 1].forEach(function (v) {
+      var y = sy(box, v);
+      ctx.beginPath();
+      ctx.moveTo(box.x, y);
+      ctx.lineTo(box.x + box.w, y);
+      ctx.stroke();
+    });
+    [0, 1].forEach(function (v) {
+      var x = sx(box, v);
+      ctx.beginPath();
+      ctx.moveTo(x, box.y);
+      ctx.lineTo(x, box.y + box.h);
+      ctx.stroke();
+    });
+    ctx.fillStyle = muted;
+    ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'center';
+    [0, 1].forEach(function (v) {
+      ctx.fillText(String(v), sx(box, v), box.y + box.h + 6);
+    });
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    [-1, 0, 1].forEach(function (v) {
+      ctx.fillText(String(v).replace('-', '\u2212'), box.x - 6, sy(box, v));
+    });
+    ctx.fillStyle = ink;
+    ctx.font = 'italic 15px "Iowan Old Style", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('x', box.x + box.w + 15, box.y + box.h + 16);
+    ctx.fillText('t', box.x - 20, box.y - 7);
+    ctx.restore();
+  }
+
+  function drawPanel(px, py, n) {
+    var box = plotBox(px, py);
+    var model = prepare(n);
+    var gridCount = 160;
+    var band = [];
+    for (var i = 0; i <= gridCount; i += 1) {
+      var x = i / gridCount;
+      var p = posteriorAt(model, x);
+      band.push([x, p.mean, p.mean - 2 * Math.sqrt(p.variance), p.mean + 2 * Math.sqrt(p.variance)]);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(box.x, box.y, box.w, box.h);
+    ctx.clip();
+
+    ctx.beginPath();
+    ctx.moveTo(sx(box, band[0][0]), sy(box, band[0][3]));
+    for (var a = 1; a < band.length; a += 1) ctx.lineTo(sx(box, band[a][0]), sy(box, band[a][3]));
+    for (var b = band.length - 1; b >= 0; b -= 1) ctx.lineTo(sx(box, band[b][0]), sy(box, band[b][2]));
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(227, 59, 50, 0.17)';
+    ctx.fill();
+
+    var sampleGrid = [];
+    for (var g = 0; g < 80; g += 1) sampleGrid.push(g / 79);
+    var samples = sampleFunctions(model, 5, sampleGrid);
+    samples.forEach(function (values) {
+      ctx.beginPath();
+      for (var s = 0; s < values.length; s += 1) {
+        if (s === 0) ctx.moveTo(sx(box, sampleGrid[s]), sy(box, values[s]));
+        else ctx.lineTo(sx(box, sampleGrid[s]), sy(box, values[s]));
+      }
+      ctx.strokeStyle = 'rgba(141, 184, 226, 0.34)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+
+    ctx.beginPath();
+    for (var k = 0; k <= 300; k += 1) {
+      var xk = k / 300;
+      var yk = Math.sin(2 * Math.PI * xk);
+      if (k === 0) ctx.moveTo(sx(box, xk), sy(box, yk));
+      else ctx.lineTo(sx(box, xk), sy(box, yk));
+    }
+    ctx.strokeStyle = '#2ca02c';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (var q = 0; q < band.length; q += 1) {
+      if (q === 0) ctx.moveTo(sx(box, band[q][0]), sy(box, band[q][1]));
+      else ctx.lineTo(sx(box, band[q][0]), sy(box, band[q][1]));
+    }
+    ctx.strokeStyle = '#df3b32';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    for (var d = 0; d < n; d += 1) {
+      ctx.beginPath();
+      ctx.arc(sx(box, DATA[d][0]), sy(box, DATA[d][1]), 3.3, 0, Math.PI * 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawAxes(box);
+  }
+
+  var POS = [[40, 25], [470, 25], [40, 320], [470, 320]];
+  for (var i = 0; i < 4; i += 1) {
+    drawPanel(POS[i][0], POS[i][1], COUNTS[i]);
+  }
+</script>
+</body>
+</html>

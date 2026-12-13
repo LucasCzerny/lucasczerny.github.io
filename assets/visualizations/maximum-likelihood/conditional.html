@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaussian conditional model</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .chart-panel {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 4px 8px 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .chart-panel svg { flex: 1 1 auto; width: 100%; min-height: 0; }
+  .mean-curve { fill: none; stroke: var(--accent-2); stroke-width: 2.2; }
+  .conditional-fill { fill: var(--accent); opacity: 0.12; }
+  .conditional-line { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .mean-line { stroke: var(--accent-3); stroke-width: 1.4; stroke-dasharray: 4 4; }
+  .x0-line { stroke: var(--accent); stroke-width: 1; opacity: 0.45; }
+  .sample-count { min-width: 3.4em; text-align: right; color: var(--ink); font-family: var(--mono); font-weight: 600; }
+  .readout { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .readout b { color: var(--ink); font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Maximum likelihood</p>
+      <h1>Gaussian conditional model</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch g"></i> mean y(x, w)</span>
+        <span><i class="swatch f"></i> p(t | x, w, beta)</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="chart-panel" aria-label="Conditional Gaussian around a polynomial mean">
+    <svg id="plot" viewBox="0 0 700 420" role="img" aria-labelledby="plotTitle plotDesc">
+      <title id="plotTitle">A Gaussian conditional distribution around a polynomial mean</title>
+      <desc id="plotDesc">The red curve is the polynomial mean y(x,w). The blue bell is the conditional distribution of t at the selected x. The green dashed line marks the mean.</desc>
+      <defs>
+        <clipPath id="clip"><rect x="70" y="26" width="590" height="330"></rect></clipPath>
+      </defs>
+      <g id="grid"></g>
+      <g clip-path="url(#clip)">
+        <path id="meanCurve" class="mean-curve"></path>
+        <line id="meanLine" class="mean-line"></line>
+        <line id="x0Line" class="x0-line"></line>
+        <path id="condFill" class="conditional-fill"></path>
+        <path id="condCurve" class="conditional-line"></path>
+      </g>
+      <g id="axes"></g>
+      <text id="meanLabel" class="label-muted"></text>
+      <text id="condLabel" class="label-muted"></text>
+      <text id="x0Label" class="label-muted"></text>
+    </svg>
+  </section>
+
+  <footer class="controls">
+    <label class="slider-label" for="xSlider">x0</label>
+    <input id="xSlider" type="range" min="0.1" max="0.9" step="0.01" value="0.55" aria-label="Input x0">
+    <b id="xValue" class="sample-count">0.55</b>
+    <label class="slider-label" for="betaSlider">beta</label>
+    <input id="betaSlider" type="range" min="1" max="16" step="0.1" value="6" aria-label="Precision beta">
+    <b id="betaValue" class="sample-count">4.0</b>
+    <span class="readout">sigma <b id="sigmaValue">0.50</b></span>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+  var plot = V.makePlot({ w: 700, h: 420, l: 70, r: 40, t: 26, b: 50, xMin: 0, xMax: 1, yMin: -1.2, yMax: 2.3 });
+  V.buildAxes(plot, document.getElementById('grid'), document.getElementById('axes'), [0, 0.5, 1], [-1, 0, 1, 2], { xAxisAtBottom: true });
+
+  var meanCurve = document.getElementById('meanCurve');
+  var meanLine = document.getElementById('meanLine');
+  var x0Line = document.getElementById('x0Line');
+  var condFill = document.getElementById('condFill');
+  var condCurve = document.getElementById('condCurve');
+  var meanLabel = document.getElementById('meanLabel');
+  var condLabel = document.getElementById('condLabel');
+  var x0Label = document.getElementById('x0Label');
+
+  function mean(x) {
+    return 0.55 + 2.4 * Math.pow(x - 0.55, 3);
+  }
+
+  function render() {
+    var x0 = parseFloat(document.getElementById('xSlider').value);
+    var beta = parseFloat(document.getElementById('betaSlider').value);
+    var sigma = 1 / Math.sqrt(beta);
+    var y0 = mean(x0);
+    var x0p = plot.x(x0);
+    var y0p = plot.y(y0);
+    var scale = 82;
+
+    var curve = [];
+    for (var x = 0; x <= 1.0001; x += 0.005) curve.push([plot.x(x), plot.y(mean(x))]);
+    meanCurve.setAttribute('d', V.pathFromPoints(curve));
+
+    meanLine.setAttribute('x1', 70);
+    meanLine.setAttribute('x2', x0p);
+    meanLine.setAttribute('y1', y0p);
+    meanLine.setAttribute('y2', y0p);
+    x0Line.setAttribute('x1', x0p);
+    x0Line.setAttribute('x2', x0p);
+    x0Line.setAttribute('y1', 26);
+    x0Line.setAttribute('y2', plot.y(0));
+
+    var points = [];
+    for (var t = y0 - 3 * sigma; t <= y0 + 3 * sigma + 1e-9; t += sigma / 30) {
+      var density = Math.exp(-((t - y0) * (t - y0)) / (2 * sigma * sigma)) / (sigma * Math.sqrt(2 * Math.PI));
+      points.push([x0p + density * scale, plot.y(t)]);
+    }
+    var d = V.pathFromPoints(points);
+    condCurve.setAttribute('d', d);
+    condFill.setAttribute('d', 'M ' + x0p + ' ' + y0p + ' ' + d.replace(/^M/, 'L') + ' L ' + x0p + ' ' + plot.y(y0 + 3 * sigma) + ' Z');
+
+    meanLabel.setAttribute('x', x0p - 10);
+    meanLabel.setAttribute('y', y0p - 8);
+    meanLabel.setAttribute('text-anchor', 'end');
+    meanLabel.textContent = 'y(x0, w)';
+
+    condLabel.setAttribute('x', x0p + 38);
+    condLabel.setAttribute('y', plot.y(y0) - 52);
+    condLabel.setAttribute('text-anchor', 'start');
+    condLabel.textContent = 'p(t | x0, w, beta)';
+
+    x0Label.setAttribute('x', x0p);
+    x0Label.setAttribute('y', plot.y(0) + 30);
+    x0Label.setAttribute('text-anchor', 'middle');
+    x0Label.textContent = 'x0';
+
+    document.getElementById('xValue').textContent = x0.toFixed(2);
+    document.getElementById('betaValue').textContent = beta.toFixed(1);
+    document.getElementById('sigmaValue').textContent = sigma.toFixed(2);
+  }
+
+  document.getElementById('xSlider').addEventListener('input', render);
+  document.getElementById('betaSlider').addEventListener('input', render);
+  render();
+</script>
+</body>
+</html>

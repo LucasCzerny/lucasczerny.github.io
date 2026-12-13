@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slicing a Gaussian</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .head { flex: none; }
+  .content {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 4px 8px 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .panel svg { flex: 1 1 auto; width: 100%; min-height: 0; }
+  .contour { fill: var(--accent); stroke: var(--accent); stroke-width: 0.9; }
+  .contour.outer { fill-opacity: 0.035; stroke-opacity: 0.45; }
+  .contour.middle { fill-opacity: 0.06; stroke-opacity: 0.6; }
+  .contour.inner { fill-opacity: 0.10; stroke-opacity: 0.8; stroke-width: 1.2; }
+  .mean-dot { fill: var(--accent-2); stroke: var(--surface); stroke-width: 1.5; }
+  .slice-line { stroke: var(--accent-2); stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .slice-dot { fill: var(--intensity); stroke: var(--surface); stroke-width: 1.5; }
+  .pdf-line { fill: none; stroke: var(--accent-3); stroke-width: 2.2; }
+  .shade { fill: var(--accent-3); opacity: 0.13; }
+  .mean-line { stroke: var(--accent-2); stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .readout { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .readout b { color: var(--ink); font-weight: 600; }
+  .sample-count { min-width: 3.4em; text-align: right; color: var(--ink); font-family: var(--mono); font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Probability</p>
+      <h1>Slicing a Gaussian</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> joint density</span>
+        <span><i class="swatch c3"></i> conditional slice</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="content">
+    <section class="panel" aria-label="Joint density with a slice">
+      <p class="panel-title">joint density</p>
+      <svg id="joint" viewBox="0 0 400 400" role="img" aria-labelledby="jointTitle jointDesc">
+        <title id="jointTitle">A horizontal slice through a bivariate Gaussian</title>
+        <desc id="jointDesc">The dashed line marks Y equals the selected value. The red dot is the conditional mean.</desc>
+        <defs><clipPath id="jointClip"><rect x="45" y="25" width="310" height="310"></rect></clipPath></defs>
+        <g id="jointGrid"></g>
+        <g id="jointContours" clip-path="url(#jointClip)"></g>
+        <g id="jointAxes"></g>
+      </svg>
+    </section>
+
+    <section class="panel" aria-label="Conditional slice">
+      <p class="panel-title" id="sliceTitle">X | Y = 0.00</p>
+      <svg id="slice" viewBox="0 0 400 300" role="img" aria-labelledby="slicePlotTitle sliceDesc">
+        <title id="slicePlotTitle">The conditional distribution of X given Y</title>
+        <desc id="sliceDesc">Fixing one coordinate gives a one-dimensional Gaussian slice.</desc>
+        <g id="sliceGrid"></g>
+        <path id="sliceShade" class="shade"></path>
+        <path id="slicePdf" class="pdf-line"></path>
+        <line id="sliceMean" class="mean-line" x1="0" y1="20" x2="0" y2="264"></line>
+        <g id="sliceAxes"></g>
+      </svg>
+    </section>
+  </div>
+
+  <footer class="controls">
+    <label class="slider-label" for="ySlider">slice at y</label>
+    <input id="ySlider" type="range" min="-2" max="2" step="0.05" value="0" aria-label="Slice position y">
+    <b id="yValue" class="sample-count">0.00</b>
+    <div class="readout">
+      <span>rho <b>0.70</b></span>
+    </div>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+  var RHO = 0.7;
+  var SIGMA_X = 1;
+  var SIGMA_Y = 1;
+  var COND_SIGMA = Math.sqrt(1 - RHO * RHO);
+
+  var LEFT = 45;
+  var RIGHT = 355;
+  var TOP = 25;
+  var BOTTOM = 335;
+  var DOMAIN = 3;
+  var CX = 200;
+  var CY = 180;
+  var SCALE = (RIGHT - LEFT) / (2 * DOMAIN);
+
+  function xJ(v) { return LEFT + ((v + DOMAIN) / (2 * DOMAIN)) * (RIGHT - LEFT); }
+  function yJ(v) { return BOTTOM - ((v + DOMAIN) / (2 * DOMAIN)) * (BOTTOM - TOP); }
+  function xS(v) { return 40 + ((v + 4) / 8) * 344; }
+  function yS(v) { return 264 - (v / 1.1) * 244; }
+
+  function buildJoint() {
+    var grid = document.getElementById('jointGrid');
+    var axes = document.getElementById('jointAxes');
+    grid.textContent = '';
+    axes.textContent = '';
+    [-3, -1.5, 0, 1.5, 3].forEach(function (v) {
+      if (v !== 0) {
+        grid.appendChild(V.svgEl('line', { x1: xJ(v), y1: TOP, x2: xJ(v), y2: BOTTOM }, 'grid'));
+        grid.appendChild(V.svgEl('line', { x1: LEFT, y1: yJ(v), x2: RIGHT, y2: yJ(v) }, 'grid'));
+      }
+      var xt = V.svgEl('text', { x: xJ(v), y: BOTTOM + 18, 'text-anchor': 'middle' }, 'tick-label');
+      xt.textContent = String(v).replace('-', '\u2212');
+      axes.appendChild(xt);
+      var yt = V.svgEl('text', { x: LEFT - 7, y: yJ(v) + 4, 'text-anchor': 'end' }, 'tick-label');
+      yt.textContent = String(v).replace('-', '\u2212');
+      axes.appendChild(yt);
+    });
+    axes.appendChild(V.svgEl('line', { x1: LEFT, y1: yJ(0), x2: RIGHT, y2: yJ(0) }, 'axis'));
+    axes.appendChild(V.svgEl('line', { x1: xJ(0), y1: TOP, x2: xJ(0), y2: BOTTOM }, 'axis'));
+    var xTitle = V.svgEl('text', { x: RIGHT, y: BOTTOM + 32, 'text-anchor': 'end' }, 'axis-label');
+    xTitle.textContent = 'x';
+    axes.appendChild(xTitle);
+    var yTitle = V.svgEl('text', { x: LEFT - 12, y: TOP - 8, 'text-anchor': 'end' }, 'axis-label');
+    yTitle.textContent = 'y';
+    axes.appendChild(yTitle);
+  }
+
+  function buildSliceAxes() {
+    var grid = document.getElementById('sliceGrid');
+    var axes = document.getElementById('sliceAxes');
+    V.makePlot;
+    [-2, 0, 2].forEach(function (v) {
+      var xt = V.svgEl('text', { x: xS(v), y: 284, 'text-anchor': 'middle' }, 'tick-label');
+      xt.textContent = String(v).replace('-', '\u2212');
+      axes.appendChild(xt);
+    });
+    [0, 0.5, 1].forEach(function (v) {
+      var yt = V.svgEl('text', { x: 34, y: yS(v) + 4, 'text-anchor': 'end' }, 'tick-label');
+      yt.textContent = String(v).replace('-', '\u2212');
+      axes.appendChild(yt);
+    });
+    axes.appendChild(V.svgEl('line', { x1: 40, y1: yS(0), x2: 384, y2: yS(0) }, 'axis'));
+    axes.appendChild(V.svgEl('line', { x1: 40, y1: 20, x2: 40, y2: yS(0) }, 'axis'));
+    var xTitle = V.svgEl('text', { x: 384, y: 298, 'text-anchor': 'end' }, 'axis-label');
+    xTitle.textContent = 'x';
+    axes.appendChild(xTitle);
+  }
+
+  function drawContours() {
+    var contours = document.getElementById('jointContours');
+    contours.textContent = '';
+    var sxx = SIGMA_X * SIGMA_X;
+    var syy = SIGMA_Y * SIGMA_Y;
+    var cxy = RHO * SIGMA_X * SIGMA_Y;
+    var trace = sxx + syy;
+    var diff = Math.sqrt((sxx - syy) * (sxx - syy) + 4 * cxy * cxy);
+    var l1 = (trace + diff) / 2;
+    var l2 = (trace - diff) / 2;
+    var angle = 0.5 * Math.atan2(2 * cxy, sxx - syy) * 180 / Math.PI;
+    [3, 2, 1].forEach(function (k, index) {
+      var rx = Math.sqrt(l1) * k * SCALE;
+      var ry = Math.sqrt(l2) * k * SCALE;
+      var cls = index === 0 ? 'contour outer' : (index === 1 ? 'contour middle' : 'contour inner');
+      contours.appendChild(V.svgEl('ellipse', {
+        cx: CX, cy: CY, rx: rx, ry: ry,
+        transform: 'rotate(' + (-angle) + ' ' + CX + ' ' + CY + ')'
+      }, cls));
+    });
+    contours.appendChild(V.svgEl('circle', { cx: CX, cy: CY, r: 4.5 }, 'mean-dot'));
+  }
+
+  function render() {
+    var y0 = parseFloat(document.getElementById('ySlider').value);
+    var condMean = RHO * SIGMA_X / SIGMA_Y * y0;
+    var conditional = document.getElementById('sliceTitle');
+    conditional.textContent = 'X | Y = ' + y0.toFixed(2);
+
+    var joints = document.getElementById('jointContours');
+    var oldSlice = document.getElementById('sliceLine');
+    if (oldSlice) oldSlice.remove();
+    var oldDot = document.getElementById('sliceDot');
+    if (oldDot) oldDot.remove();
+
+    joints.appendChild(V.svgEl('line', { id: 'sliceLine', x1: LEFT, y1: yJ(y0), x2: RIGHT, y2: yJ(y0) }, 'slice-line'));
+    joints.appendChild(V.svgEl('circle', { id: 'sliceDot', cx: xJ(condMean), cy: yJ(y0), r: 4 }, 'slice-dot'));
+
+    var points = [];
+    var shade = [];
+    for (var x = -4; x <= 4.0001; x += 0.01) {
+      var value = Math.exp(-((x - condMean) * (x - condMean)) / (2 * COND_SIGMA * COND_SIGMA)) / (COND_SIGMA * Math.sqrt(2 * Math.PI));
+      points.push([xS(x), yS(value)]);
+      shade.push([xS(x), yS(value)]);
+    }
+    var pdf = V.pathFromPoints(points);
+    document.getElementById('slicePdf').setAttribute('d', pdf);
+    document.getElementById('sliceShade').setAttribute('d', 'M ' + xS(-4) + ' ' + yS(0) + ' ' +
+      pdf.replace(/^M/, 'L') + ' L ' + xS(4) + ' ' + yS(0) + ' Z');
+    document.getElementById('sliceMean').setAttribute('x1', xS(condMean));
+    document.getElementById('sliceMean').setAttribute('x2', xS(condMean));
+    document.getElementById('yValue').textContent = y0.toFixed(2);
+  }
+
+  document.getElementById('ySlider').addEventListener('input', render);
+  buildJoint();
+  buildSliceAxes();
+  drawContours();
+  render();
+</script>
+</body>
+</html>

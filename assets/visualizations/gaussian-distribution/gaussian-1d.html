@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Univariate Gaussian</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .head { flex: none; }
+  .chart-panel {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 4px 8px 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .chart-panel svg { flex: 1 1 auto; width: 100%; min-height: 0; }
+  .pdf-line { fill: none; stroke: var(--accent); stroke-width: 2.2; }
+  .shade-one { fill: var(--accent); opacity: 0.15; }
+  .shade-two { fill: var(--accent); opacity: 0.07; }
+  .mean-line { stroke: var(--accent-2); stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .readout { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .readout b { color: var(--ink); font-weight: 600; }
+  .sample-count { min-width: 3.4em; text-align: right; color: var(--ink); font-family: var(--mono); font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Probability</p>
+      <h1>Univariate Gaussian</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> density</span>
+        <span><i class="swatch g"></i> mean</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="chart-panel" aria-label="Gaussian probability density">
+    <svg id="plot" viewBox="0 0 900 340" role="img" aria-labelledby="plotTitle plotDesc">
+      <title id="plotTitle">A univariate Gaussian density</title>
+      <desc id="plotDesc">The bell curve for the selected mean and standard deviation. The two shaded bands cover one and two standard deviations around the mean.</desc>
+      <defs><clipPath id="clip"><rect x="50" y="20" width="830" height="280"></rect></clipPath></defs>
+      <g id="grid"></g>
+      <g clip-path="url(#clip)">
+        <path id="shadeTwo" class="shade-two"></path>
+        <path id="shadeOne" class="shade-one"></path>
+        <path id="pdf" class="pdf-line"></path>
+        <line id="meanLine" class="mean-line" x1="0" y1="20" x2="0" y2="300"></line>
+      </g>
+      <g id="axes"></g>
+    </svg>
+  </section>
+
+  <footer class="controls">
+    <label class="slider-label" for="muSlider">mu</label>
+    <input id="muSlider" type="range" min="-2" max="2" step="0.05" value="0" aria-label="Mean">
+    <b id="muValue" class="sample-count">0.00</b>
+    <label class="slider-label" for="sigmaSlider">sigma</label>
+    <input id="sigmaSlider" type="range" min="0.3" max="2" step="0.01" value="1" aria-label="Standard deviation">
+    <b id="sigmaValue" class="sample-count">1.00</b>
+    <div class="readout"><span>peak <b id="peakValue">0.40</b></span><span>68% within ±sigma</span></div>
+  </footer>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+  var plot = V.makePlot({ w: 900, h: 340, l: 50, r: 20, t: 20, b: 40, xMin: -5, xMax: 5, yMin: 0, yMax: 1.45 });
+  V.buildAxes(plot, document.getElementById('grid'), document.getElementById('axes'), [-4, -2, 0, 2, 4], [0, 0.5, 1], { xAxisAtBottom: true });
+  document.getElementById('grid').appendChild(V.svgEl('line', {
+    x1: plot.x(-5), y1: plot.y(0), x2: plot.x(5), y2: plot.y(0)
+  }, 'zero'));
+
+  var pdfPath = document.getElementById('pdf');
+  var shadeOne = document.getElementById('shadeOne');
+  var shadeTwo = document.getElementById('shadeTwo');
+  var meanLine = document.getElementById('meanLine');
+  var muSlider = document.getElementById('muSlider');
+  var sigmaSlider = document.getElementById('sigmaSlider');
+  var muValue = document.getElementById('muValue');
+  var sigmaValue = document.getElementById('sigmaValue');
+  var peakValue = document.getElementById('peakValue');
+
+  function pdf(x, mu, sigma) {
+    return Math.exp(-((x - mu) * (x - mu)) / (2 * sigma * sigma)) / (sigma * Math.sqrt(2 * Math.PI));
+  }
+
+  function area(a, b, mu, sigma) {
+    var points = [];
+    for (var x = a; x <= b + 1e-9; x += (b - a) / 80) {
+      points.push([plot.x(x), plot.y(pdf(x, mu, sigma))]);
+    }
+    var d = V.pathFromPoints(points);
+    d += ' L ' + plot.x(b) + ' ' + plot.y(0) + ' L ' + plot.x(a) + ' ' + plot.y(0) + ' Z';
+    return d;
+  }
+
+  function render() {
+    var mu = parseFloat(muSlider.value);
+    var sigma = parseFloat(sigmaSlider.value);
+    var points = [];
+    for (var x = -5; x <= 5.0001; x += 0.01) {
+      points.push([plot.x(x), plot.y(pdf(x, mu, sigma))]);
+    }
+    pdfPath.setAttribute('d', V.pathFromPoints(points));
+    shadeTwo.setAttribute('d', area(Math.max(-5, mu - 2 * sigma), Math.min(5, mu + 2 * sigma), mu, sigma));
+    shadeOne.setAttribute('d', area(Math.max(-5, mu - sigma), Math.min(5, mu + sigma), mu, sigma));
+    meanLine.setAttribute('x1', plot.x(mu));
+    meanLine.setAttribute('x2', plot.x(mu));
+    muValue.textContent = mu.toFixed(2);
+    sigmaValue.textContent = sigma.toFixed(2);
+    peakValue.textContent = (1 / (sigma * Math.sqrt(2 * Math.PI))).toFixed(2);
+  }
+
+  muSlider.addEventListener('input', render);
+  sigmaSlider.addEventListener('input', render);
+  render();
+</script>
+</body>
+</html>

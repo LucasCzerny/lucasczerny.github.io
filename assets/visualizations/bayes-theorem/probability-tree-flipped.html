@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probability tree with A and B swapped</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .head { display: none; }
+  .tree-wrap {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 23px 8px 0;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .tree-wrap svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .branch {
+    fill: none;
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .branch-a { stroke: var(--accent); }
+  .branch-b { stroke: var(--accent-2); }
+  .node {
+    fill: var(--surface);
+    stroke: var(--ink);
+    stroke-width: 1.6;
+  }
+  .node-root { fill: var(--ink); stroke: var(--ink); }
+  .edge-label {
+    fill: var(--muted);
+    font-family: var(--mono);
+    font-size: 15px;
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  .node-label {
+    fill: var(--ink);
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .leaf-link {
+    stroke: var(--border-strong);
+    stroke-width: 1.4;
+  }
+  .leaf-box {
+    fill: var(--surface);
+    stroke: var(--border);
+    stroke-width: 1.2;
+  }
+  .leaf-label {
+    fill: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .joint {
+    fill: var(--accent);
+    font-family: var(--mono);
+    font-size: 15px;
+  }
+  .note {
+    fill: var(--muted);
+    font-family: var(--sans);
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Bayes theorem</p>
+      <h1>Probability tree with A and B swapped</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch g"></i> B branch</span>
+        <span><i class="swatch f"></i> A branch</span>
+        <span><i class="swatch o"></i> joint outcome</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="tree-wrap" aria-label="Probability tree">
+    <svg viewBox="0 0 900 560" role="img" aria-labelledby="treeTitle treeDesc">
+      <title id="treeTitle">Probability tree with A and B swapped</title>
+      <desc id="treeDesc">A root splits into B and not B, each with probability one half. Each branch splits into A and not A with conditional probability one half. Each leaf has joint probability one quarter.</desc>
+
+      <line class="branch branch-b" x1="70" y1="280" x2="270" y2="170"></line>
+      <line class="branch branch-b" x1="70" y1="280" x2="270" y2="390"></line>
+      <line class="branch branch-a" x1="270" y1="170" x2="560" y2="80"></line>
+      <line class="branch branch-a" x1="270" y1="170" x2="560" y2="220"></line>
+      <line class="branch branch-a" x1="270" y1="390" x2="560" y2="340"></line>
+      <line class="branch branch-a" x1="270" y1="390" x2="560" y2="480"></line>
+      <text class="edge-label" x="210" y="140" text-anchor="middle">P(B) = 0.5</text>
+      <text class="edge-label" x="210" y="420" text-anchor="middle">P(B&#772;) = 0.5</text>
+      <text class="edge-label" x="560" y="58" text-anchor="middle">P(A | B) = 0.5</text>
+      <text class="edge-label" x="560" y="190" text-anchor="middle">P(&#256; | B) = 0.5</text>
+      <text class="edge-label" x="560" y="310" text-anchor="middle">P(A | B&#772;) = 0.5</text>
+      <text class="edge-label" x="560" y="455" text-anchor="middle">P(&#256; | B&#772;) = 0.5</text>
+
+      <circle class="node node-root" cx="70" cy="280" r="7"></circle>
+      <circle class="node" cx="270" cy="170" r="7"></circle>
+      <circle class="node" cx="270" cy="390" r="7"></circle>
+      <circle class="node" cx="560" cy="80" r="6"></circle>
+      <line class="leaf-link" x1="566" y1="80" x2="650" y2="80"></line>
+      <circle class="node" cx="560" cy="220" r="6"></circle>
+      <line class="leaf-link" x1="566" y1="220" x2="650" y2="220"></line>
+      <circle class="node" cx="560" cy="340" r="6"></circle>
+      <line class="leaf-link" x1="566" y1="340" x2="650" y2="340"></line>
+      <circle class="node" cx="560" cy="480" r="6"></circle>
+      <line class="leaf-link" x1="566" y1="480" x2="650" y2="480"></line>
+
+      <text class="node-label" x="286" y="164">B</text>
+      <text class="node-label" x="286" y="384">B&#772;</text>
+
+      <rect class="leaf-box" x="650" y="52" width="220" height="54" rx="8"></rect>
+      <rect class="leaf-box" x="650" y="192" width="220" height="54" rx="8"></rect>
+      <rect class="leaf-box" x="650" y="312" width="220" height="54" rx="8"></rect>
+      <rect class="leaf-box" x="650" y="452" width="220" height="54" rx="8"></rect>
+
+      <text class="leaf-label" x="666" y="84">P(B &#8745; A)</text>
+      <text class="joint" x="854" y="84" text-anchor="end">0.25</text>
+      <text class="leaf-label" x="666" y="224">P(B &#8745; &#256;)</text>
+      <text class="joint" x="854" y="224" text-anchor="end">0.25</text>
+      <text class="leaf-label" x="666" y="344">P(B&#772; &#8745; A)</text>
+      <text class="joint" x="854" y="344" text-anchor="end">0.25</text>
+      <text class="leaf-label" x="666" y="484">P(B&#772; &#8745; &#256;)</text>
+      <text class="joint" x="854" y="484" text-anchor="end">0.25</text>
+    </svg>
+  </section>
+</main>
+</body>
+</html>

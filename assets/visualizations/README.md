@@ -16,6 +16,7 @@ assets/visualizations/
     convolution.svg        # original reference image
   bayes-theorem/
     probability-tree.html
+    probability-tree-flipped.html
     probability-tree-diagram.webp
   laplacian-pyramid/
     pyramid.html
@@ -37,6 +38,27 @@ assets/visualizations/
   sampling-and-reconstruction/
     sampling.html
     sampling-that-bish.png
+  covariance/
+    covariance.html
+  gaussian-distribution/
+    gaussian-1d.html
+    gaussian-2d.html
+    gaussian-slice.html
+  regression/
+    training-data.html
+    polynomial-fits.html
+  maximum-likelihood/
+    conditional.html
+  linear-basis-function-models/
+    polynomial.html
+  bayesian-linear-regression/
+    sequential-learning.html
+    predictive-uncertainty.html
+  gaussian-processes/
+    posterior.html
+  maximum-margin-classifiers/
+    separating.html
+    epsilon-tube.html
 ```
 
 ## Adding a new visualization

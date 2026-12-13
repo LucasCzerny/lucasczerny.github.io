@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epsilon-insensitive tube</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .figure {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 4px 8px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .figure canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <div class="figure">
+    <canvas id="plot" width="896" height="520" role="img" aria-label="A regression curve with a pink epsilon tube around it and a point below the tube with a positive slack variable."></canvas>
+  </div>
+</main>
+<script src="../shared/viz.js"></script>
+<script>
+  var canvas = document.getElementById('plot');
+  var ctx = canvas.getContext('2d');
+  var css = getComputedStyle(document.documentElement);
+  function token(name, fallback) {
+    return (css.getPropertyValue(name) || fallback).trim() || fallback;
+  }
+  var ink = token('--ink', '#1d2025');
+  var muted = token('--muted', '#6c717a');
+  var accent = token('--accent', '#2d5f8a');
+
+  var LEFT = 80;
+  var RIGHT = 820;
+  var TOP = 50;
+  var BOTTOM = 450;
+  var EPS = 0.12;
+
+  function sx(x) { return LEFT + x * (RIGHT - LEFT); }
+  function sy(y) { return BOTTOM - y * (BOTTOM - TOP); }
+
+  function mean(x) {
+    return 0.28 + 0.52 * x + 0.10 * Math.sin(2 * Math.PI * x);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, 896, 520);
+
+    var pts = [];
+    for (var i = 0; i <= 200; i += 1) {
+      var x = 0.04 + (i / 200) * 0.92;
+      pts.push([x, mean(x)]);
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(sx(pts[0][0]), sy(pts[0][1] + EPS));
+    for (var a = 1; a < pts.length; a += 1) ctx.lineTo(sx(pts[a][0]), sy(pts[a][1] + EPS));
+    for (var b = pts.length - 1; b >= 0; b -= 1) ctx.lineTo(sx(pts[b][0]), sy(pts[b][1] - EPS));
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(227, 59, 50, 0.18)';
+    ctx.fill();
+
+    ctx.beginPath();
+    for (var c = 0; c < pts.length; c += 1) {
+      if (c === 0) ctx.moveTo(sx(pts[c][0]), sy(pts[c][1]));
+      else ctx.lineTo(sx(pts[c][0]), sy(pts[c][1]));
+    }
+    ctx.strokeStyle = '#df3b32';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // A point outside the lower edge of the tube.
+    var xp = 0.72;
+    var yp = mean(xp) - 0.31;
+    var lower = mean(xp) - EPS;
+    ctx.strokeStyle = 'rgba(45, 95, 138, 0.5)';
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(sx(xp), sy(lower));
+    ctx.lineTo(sx(xp), sy(yp));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.arc(sx(xp), sy(yp), 5, 0, Math.PI * 2);
+    ctx.fillStyle = accent;
+    ctx.fill();
+
+    // Axes.
+    ctx.save();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(LEFT, TOP);
+    ctx.lineTo(LEFT, BOTTOM);
+    ctx.lineTo(RIGHT, BOTTOM);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(LEFT, TOP);
+    ctx.lineTo(LEFT - 5, TOP + 10);
+    ctx.lineTo(LEFT + 5, TOP + 10);
+    ctx.closePath();
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(RIGHT, BOTTOM);
+    ctx.lineTo(RIGHT - 10, BOTTOM - 5);
+    ctx.lineTo(RIGHT - 10, BOTTOM + 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = ink;
+    ctx.font = 'italic 16px "Iowan Old Style", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('x', RIGHT + 24, BOTTOM + 4);
+    ctx.textAlign = 'left';
+    ctx.fillText('y(x)', LEFT + 6, TOP - 22);
+
+    ctx.fillStyle = muted;
+    ctx.font = '14px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('y + ε', RIGHT + 6, sy(mean(0.96) + EPS));
+    ctx.fillText('y', RIGHT + 6, sy(mean(0.96)));
+    ctx.fillText('y − ε', RIGHT + 6, sy(mean(0.96) - EPS));
+
+    ctx.fillStyle = '#b03a31';
+    ctx.font = 'italic 16px "Iowan Old Style", Georgia, serif';
+    ctx.fillText('ξ > 0', sx(0.38), sy(mean(0.38) + 0.22));
+    ctx.fillText('ξ̂ > 0', sx(0.38), sy(mean(0.38) - 0.26));
+  }
+
+  draw();
+</script>
+</body>
+</html>

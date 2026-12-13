@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bayesian predictive uncertainty</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .figure {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .figure canvas {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    margin: auto;
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <div class="figure">
+    <canvas id="figure" width="900" height="620" role="img" aria-label="Four panels showing Bayesian predictive uncertainty becoming narrower as more observations are added. The green curve is the true function, the red curve is the predictive mean, the pink band is two standard deviations, and blue circles are observations."></canvas>
+  </div>
+</main>
+<script src="../shared/viz.js"></script>
+<script>
+  var canvas = document.getElementById('figure');
+  var ctx = canvas.getContext('2d');
+  var css = getComputedStyle(document.documentElement);
+  function token(name, fallback) {
+    return (css.getPropertyValue(name) || fallback).trim() || fallback;
+  }
+  var ink = token('--ink', '#1d2025');
+  var muted = token('--muted', '#6c717a');
+  var border = token('--border', '#e6e1d7');
+  var surface = token('--surface', '#ffffff');
+  var accent = token('--accent', '#2d5f8a');
+
+  var ALPHA = 1.0;
+  var BETA = 25.0;
+  var CENTERS = [];
+  for (var c = 0; c <= 10; c += 1) CENTERS.push(c / 10);
+  var WIDTH = 0.14;
+
+  var DATA = [
+    [0.35, 0.00],
+    [0.62, -0.40],
+    [0.00, 0.40],
+    [1.00, 0.02],
+    [0.08, 0.48],
+    [0.15, 0.80],
+    [0.22, 1.65],
+    [0.28, 0.70],
+    [0.42, -0.50],
+    [0.48, -1.00],
+    [0.55, -0.95],
+    [0.68, 0.38],
+    [0.75, -0.98],
+    [0.78, -1.65],
+    [0.82, -0.82],
+    [0.88, -0.65],
+    [0.94, -0.35],
+    [0.18, 0.95]
+  ];
+  var COUNTS = [1, 2, 4, 18];
+
+  function phi(x) {
+    var out = [];
+    for (var i = 0; i < CENTERS.length; i += 1) {
+      var d = x - CENTERS[i];
+      out.push(Math.exp(-(d * d) / (2 * WIDTH * WIDTH)));
+    }
+    return out;
+  }
+
+  function invert(matrix) {
+    var n = matrix.length;
+    var aug = [];
+    for (var i = 0; i < n; i += 1) {
+      aug.push(matrix[i].slice());
+      for (var j = 0; j < n; j += 1) aug[i].push(i === j ? 1 : 0);
+    }
+    for (var col = 0; col < n; col += 1) {
+      var pivot = col;
+      for (var r = col + 1; r < n; r += 1) {
+        if (Math.abs(aug[r][col]) > Math.abs(aug[pivot][col])) pivot = r;
+      }
+      var tmp = aug[col];
+      aug[col] = aug[pivot];
+      aug[pivot] = tmp;
+      var pv = aug[col][col] || 1e-12;
+      for (var j2 = 0; j2 < 2 * n; j2 += 1) aug[col][j2] /= pv;
+      for (var r2 = 0; r2 < n; r2 += 1) {
+        if (r2 === col) continue;
+        var factor = aug[r2][col];
+        for (var j3 = 0; j3 < 2 * n; j3 += 1) aug[r2][j3] -= factor * aug[col][j3];
+      }
+    }
+    return aug.map(function (row) { return row.slice(n); });
+  }
+
+  function posterior(n) {
+    var m = CENTERS.length;
+    var A = [];
+    var b = [];
+    for (var i = 0; i < m; i += 1) {
+      A.push([]);
+      b.push(0);
+      for (var j = 0; j < m; j += 1) A[i].push(i === j ? ALPHA : 0);
+    }
+    for (var k = 0; k < n; k += 1) {
+      var x = DATA[k][0];
+      var t = DATA[k][1];
+      var p = phi(x);
+      for (var a = 0; a < m; a += 1) {
+        b[a] += BETA * p[a] * t;
+        for (var c2 = 0; c2 < m; c2 += 1) {
+          A[a][c2] += BETA * p[a] * p[c2];
+        }
+      }
+    }
+    var cov = invert(A);
+    var mean = [];
+    for (var q = 0; q < m; q += 1) {
+      var sum = 0;
+      for (var r = 0; r < m; r += 1) sum += cov[q][r] * b[r];
+      mean.push(sum);
+    }
+    return { mean: mean, cov: cov };
+  }
+
+  function predict(params, x) {
+    var p = phi(x);
+    var mean = 0;
+    for (var i = 0; i < p.length; i += 1) mean += p[i] * params.mean[i];
+    var variance = 1 / BETA;
+    for (var a = 0; a < p.length; a += 1) {
+      var row = 0;
+      for (var b = 0; b < p.length; b += 1) row += params.cov[a][b] * p[b];
+      variance += p[a] * row;
+    }
+    return { mean: mean, std: Math.sqrt(Math.max(variance, 1e-9)) };
+  }
+
+  function plotBox(px, py) {
+    return { x: px + 45, y: py + 18, w: 330, h: 230 };
+  }
+
+  function sx(box, x) { return box.x + x * box.w; }
+  function sy(box, y) { return box.y + box.h - ((y + 1.5) / 3.1) * box.h; }
+
+  function drawAxes(box) {
+    ctx.save();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box.x, box.y, box.w, box.h);
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 0.8;
+    [-1, 0, 1].forEach(function (v) {
+      var y = sy(box, v);
+      ctx.beginPath();
+      ctx.moveTo(box.x, y);
+      ctx.lineTo(box.x + box.w, y);
+      ctx.stroke();
+    });
+    [0, 1].forEach(function (v) {
+      var x = sx(box, v);
+      ctx.beginPath();
+      ctx.moveTo(x, box.y);
+      ctx.lineTo(x, box.y + box.h);
+      ctx.stroke();
+    });
+    ctx.fillStyle = muted;
+    ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'center';
+    [0, 1].forEach(function (v) {
+      ctx.fillText(String(v), sx(box, v), box.y + box.h + 6);
+    });
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    [-1, 0, 1].forEach(function (v) {
+      ctx.fillText(String(v).replace('-', '\u2212'), box.x - 6, sy(box, v));
+    });
+    ctx.fillStyle = ink;
+    ctx.font = 'italic 15px "Iowan Old Style", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('x', box.x + box.w + 15, box.y + box.h + 16);
+    ctx.fillText('t', box.x - 20, box.y - 7);
+    ctx.restore();
+  }
+
+  function drawPanel(px, py, n) {
+    var box = plotBox(px, py);
+    var params = posterior(n);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(box.x, box.y, box.w, box.h);
+    ctx.clip();
+
+    var band = [];
+    for (var i = 0; i <= 160; i += 1) {
+      var x = i / 160;
+      var pred = predict(params, x);
+      band.push([x, pred.mean - 2 * pred.std, pred.mean + 2 * pred.std]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(sx(box, band[0][0]), sy(box, band[0][2]));
+    for (var a = 1; a < band.length; a += 1) ctx.lineTo(sx(box, band[a][0]), sy(box, band[a][2]));
+    for (var b = band.length - 1; b >= 0; b -= 1) ctx.lineTo(sx(box, band[b][0]), sy(box, band[b][1]));
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(227, 59, 50, 0.17)';
+    ctx.fill();
+
+    ctx.beginPath();
+    for (var k = 0; k <= 300; k += 1) {
+      var xk = k / 300;
+      var yk = Math.sin(2 * Math.PI * xk);
+      if (k === 0) ctx.moveTo(sx(box, xk), sy(box, yk));
+      else ctx.lineTo(sx(box, xk), sy(box, yk));
+    }
+    ctx.strokeStyle = '#2ca02c';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (var q = 0; q <= 200; q += 1) {
+      var xq = q / 200;
+      var predq = predict(params, xq);
+      if (q === 0) ctx.moveTo(sx(box, xq), sy(box, predq.mean));
+      else ctx.lineTo(sx(box, xq), sy(box, predq.mean));
+    }
+    ctx.strokeStyle = '#df3b32';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    for (var p = 0; p < n; p += 1) {
+      ctx.beginPath();
+      ctx.arc(sx(box, DATA[p][0]), sy(box, DATA[p][1]), 3.3, 0, Math.PI * 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawAxes(box);
+  }
+
+  var POS = [[40, 25], [470, 25], [40, 320], [470, 320]];
+  for (var i = 0; i < 4; i += 1) {
+    drawPanel(POS[i][0], POS[i][1], COUNTS[i]);
+  }
+</script>
+</body>
+</html>

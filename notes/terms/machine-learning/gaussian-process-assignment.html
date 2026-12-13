@@ -1,0 +1,802 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gaussian Process Assignment</title><style>/* Alignment */
+mtable.right-align mtd,
+mtable mtd.right-align,
+mtable.left-align mtd.right-align,
+mtable.aligned mtd:nth-child(odd) {
+  justify-items: end;
+  text-align: right;
+}
+mtable.cases mtd,
+mtable.left-align mtd,
+mtable mtd.left-align,
+mtable.aligned mtd:nth-child(even),
+math:is(:not([display])) > mtable.multiline-equation mtd {
+  justify-items: start;
+  text-align: left;
+}
+mtable.cases mtd,
+mtable.aligned mtd,
+mtable mtd.flushed,
+mtable mtd.left-flush {
+  padding-left: 0;
+}
+mtable.cases mtd,
+mtable.aligned mtd,
+mtable mtd.flushed,
+mtable mtd.right-flush {
+  padding-right: 0;
+}
+
+/* Tables */
+mtable {
+  math-style: inherit;
+}
+mtd {
+  math-depth: auto-add;
+  math-style: compact;
+  math-shift: compact;
+}
+
+/* Equations */
+mtable.multiline-equation mtd {
+  math-depth: inherit;
+  math-style: inherit;
+  math-shift: inherit;
+  padding: 0;
+}
+math > mtable.multiline-equation mtr:not(:last-child) mtd {
+  padding-bottom: 0.5em;
+}
+
+/* Fractions */
+mfrac {
+  padding-inline: 0;
+  margin-inline: 0.1em;
+}
+
+/* Accents */
+mover[accent="true" i] > :first-child {
+  font-feature-settings: "dtls";
+}
+mover.dotted[accent="true" i] > :first-child {
+  font-feature-settings: "dtls" 0;
+}
+
+/* Other rules for scriptlevel, displaystyle and math-shift */
+munder > :nth-child(2),
+munderover > :nth-child(2) {
+  math-shift: compact
+}
+munder[accentunder="true" i] > :not(:first-child),
+mover[accent="true" i] > :not(:first-child) {
+  math-depth: inherit;
+  math-style: inherit;
+  math-shift: inherit;
+}</style></head><body><p class="backlink-row"><a href="../../index.html">← Notes</a></p><h1>Gaussian Process Assignment</h1><h2>Gaussian Process in MLVC Assigment 2</h2><p>This note maps the code from assignment 2 to the theory in <a href="gaussian-process.html">Gaussian Process</a>.</p><h3>Fitting</h3><p>We start out by calculating the kernel gram matrix, which is equivalent to</p><math display="block"><mtext>cov</mtext><mrow><mo>(</mo><mrow><msub><mi>𝑡</mi><mi>𝑛</mi></msub><mo>,</mo><msub><mi>𝑡</mi><mi>𝑚</mi></msub></mrow><mo>)</mo></mrow><mo>=</mo><mtext>cov</mtext><mrow><mo>(</mo><mrow><mi>𝑦</mi><mrow><mo>(</mo><msub><mi>𝑥</mi><mi>𝑛</mi></msub><mo>)</mo></mrow><mo>+</mo><msub><mi>𝜀</mi><mi>𝑛</mi></msub><mo>,</mo><mi>𝑦</mi><mrow><mo>(</mo><msub><mi>𝑥</mi><mi>𝑚</mi></msub><mo>)</mo></mrow><mo>+</mo><msub><mi>𝜀</mi><mi>𝑚</mi></msub></mrow><mo>)</mo></mrow></math><math display="block"><mo form="infix" lspace="0em">=</mo><mtext>cov</mtext><mrow><mo>(</mo><mrow><mi>𝑦</mi><mrow><mo>(</mo><msub><mi>𝑥</mi><mi>𝑛</mi></msub><mo>)</mo></mrow><mo>,</mo><mi>𝑦</mi><mrow><mo>(</mo><msub><mi>𝑥</mi><mi>𝑚</mi></msub><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mo>+</mo><mtext>cov</mtext><mrow><mo>(</mo><mrow><msub><mi>𝜀</mi><mi>𝑛</mi></msub><mo>,</mo><msub><mi>𝜀</mi><mi>𝑚</mi></msub></mrow><mo>)</mo></mrow></math><p>(the covariance of <math><msub><mi>𝑦</mi><mi>𝑖</mi></msub></math> and <math><msub><mi>𝜀</mi><mi>𝑖</mi></msub></math> is zero as they are independent)</p><math display="block"><mo form="infix" lspace="0em">=</mo><mi>𝑘</mi><mrow><mo>(</mo><mrow><msub><mi>𝑥</mi><mi>𝑛</mi></msub><mo>,</mo><msub><mi>𝑥</mi><mi>𝑚</mi></msub></mrow><mo>)</mo></mrow><mo>+</mo><msup><mi>𝛽</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><msub><mi>𝛿</mi><mrow><mi>𝑛</mi><mi>𝑚</mi></mrow></msub></math><p>(the covariance of <math><msub><mi>𝜀</mi><mi>𝑛</mi></msub></math> and <math><msub><mi>𝜀</mi><mi>𝑚</mi></msub></math> is only zero when <math><mi>𝑛</mi><mo>≠</mo><mi>𝑚</mi></math> as the noise terms are independent).</p><pre><code data-lang="python">K <span style="color: #d73948">=</span> <span style="color: #d73948">self</span>.<span style="color: #4b69c6">kernel</span>(X, X)
+K <span style="color: #d73948">+=</span> <span style="color: #d73948">self</span>.noise_variance <span style="color: #d73948">*</span> np.<span style="color: #4b69c6">eye</span>(n)</code></pre><p>Next, it solves <math><mi>𝜶</mi><mo>=</mo><msup><mi>𝐾</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>𝒚</mi></math>. <math><mi>𝒚</mi></math> are the target function values (called <math><mi>𝒕</mi></math> in the theory note), including noise. This product solves the mean of the distribution used for new target function values:</p><math display="block"><mi>𝑝</mi><mrow><mo>(</mo><mrow><msub><mi>𝑡</mi><mo>∗</mo></msub><mspace width="0.2222em"/><mo lspace="0em" rspace="0em">|</mo><mspace width="0.2222em"/><msub><mi>𝑥</mi><mo>∗</mo></msub><mo>,</mo><mi>𝒙</mi><mo>,</mo><mi>𝒕</mi><mo>,</mo><mi>𝛽</mi></mrow><mo>)</mo></mrow><mo>=</mo><mi>𝒩︀</mi><mrow><mo>(</mo><mrow><msub><mi>𝑡</mi><mo>∗</mo></msub><mspace width="0.2222em"/><mo lspace="0em" rspace="0em">|</mo><mspace width="0.2222em"/><mi>𝑚</mi><mrow><mo>(</mo><msub><mi>𝑥</mi><mo>∗</mo></msub><mo>)</mo></mrow><mo>,</mo><msup><mi>𝜎</mi><mn>2</mn></msup><mrow><mo>(</mo><msub><mi>𝑥</mi><mo>∗</mo></msub><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mi>𝑦</mi></math><p>with</p><math display="block"><mi>𝑚</mi><mrow><mo>(</mo><msub><mi>𝑥</mi><mo>∗</mo></msub><mo>)</mo></mrow><mo>=</mo><msup><mi>𝒌</mi><mi>𝑇</mi></msup><msubsup><mi>𝑪</mi><mi>𝑁</mi><mrow><mo>−</mo><mn>1</mn></mrow></msubsup><mi>𝒕</mi><mo rspace="0em">,</mo></math><math display="block"><msup><mi>𝜎</mi><mn>2</mn></msup><mrow><mo>(</mo><msub><mi>𝑥</mi><mo>∗</mo></msub><mo>)</mo></mrow><mo>=</mo><mi>𝑐</mi><mo>−</mo><msup><mi>𝒌</mi><mi>𝑇</mi></msup><msubsup><mi>𝑪</mi><mi>𝑁</mi><mrow><mo>−</mo><mn>1</mn></mrow></msubsup><mi>𝒌</mi><mi>.</mi></math><p>The entries of <math><mi>𝜶</mi></math> are the entries of <math><msubsup><mi>𝑪</mi><mi>𝑁</mi><mrow><mo>−</mo><mn>1</mn></mrow></msubsup><mi>𝒕</mi></math>. The covariance matrix <math><mi>𝐶</mi></math> is equal to <math><mi>𝐾</mi></math>, <math><mi>𝒕</mi></math> corresponds to <math><mi>𝒚</mi></math>.</p><h3>Predicting</h3><p>To finish the equation for <math><mi>𝑚</mi><mrow><mo>(</mo><msub><mi>𝑥</mi><mo>∗</mo></msub><mo>)</mo></mrow></math>, we need to calculate <math><mi>𝒌</mi></math>. <math><mi>𝑘</mi><mrow><mo>(</mo><mrow><msub><mi>𝑥</mi><mi>𝑛</mi></msub><mo>,</mo><msub><mi>𝑥</mi><mo>∗</mo></msub></mrow><mo>)</mo></mrow></math> is the covariance between two points, where <math><msub><mi>𝑥</mi><mi>𝑛</mi></msub></math> is an arbitrary training point and <math><msub><mi>𝑥</mi><mo>∗</mo></msub></math> is an unseen data point. All combinations of those results can be stored in a matrix:</p><pre><code data-lang="py">K <span style="color: #d73948">=</span> <span style="color: #d73948">self</span>.<span style="color: #4b69c6">kernel</span>(<span style="color: #d73948">self</span>.X_train_, X)</code></pre><p>where one column of <math><mi>𝐾</mi></math> corresponds to the <math><mi>𝒌</mi></math> for the <math><mi>𝑖</mi></math><sup>th</sup> <math><msub><mi>𝑥</mi><mo>∗</mo></msub></math> in the unseen data <math><mi>𝑋</mi></math>.</p><p>The variance calculations use an optimized formula to get</p><math display="block"><msup><mi>𝜎</mi><mn>2</mn></msup><mrow><mo>(</mo><msub><mi>𝑥</mi><mo>∗</mo></msub><mo>)</mo></mrow><mo>=</mo><mi>𝑐</mi><mo>−</mo><msup><mi>𝒌</mi><mi>𝑇</mi></msup><msubsup><mi>𝑪</mi><mi>𝑁</mi><mrow><mo>−</mo><mn>1</mn></mrow></msubsup><mi>𝒌</mi><mi>.</mi></math><p>This avoids having to calculate <math><msup><mi>𝐶</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></math>.</p><h3>Entire Solution</h3><pre><code data-lang="py"><span style="color: #74747c">#</span><span style="color: #74747c"> ---------- epsilon_svr.py ----------</span>
+<span style="color: #d73948">import</span> cvxopt
+<span style="color: #d73948">import</span> numpy <span style="color: #d73948">as</span> np
+
+<span style="color: #74747c">#</span><span style="color: #74747c">########## TO-DO ###########</span>
+<span style="color: #74747c">#</span><span style="color: #74747c"> Implement the methods marked with "BEGINNING OF YOUR CODE" and "END OF YOUR CODE":</span>
+<span style="color: #74747c">#</span><span style="color: #74747c"> fit(), predict()</span>
+<span style="color: #74747c">#</span><span style="color: #74747c"> Do not change the function signatures</span>
+<span style="color: #74747c">#</span><span style="color: #74747c"> Do not change any other code</span>
+<span style="color: #74747c">#</span><span style="color: #74747c">############################</span>
+
+<span style="color: #d73948">class</span> <span style="color: #4b69c6">EpsilonSVR</span>:
+    <span style="color: #74747c">"""</span>
+<span style="color: #74747c">    ε-Support Vector Regression (dual form).</span>
+
+<span style="color: #74747c">    This implementation works only with sklearn-compatible kernels.</span>
+<span style="color: #74747c">    The kernel must be a callable with signature</span>
+<span style="color: #74747c">        K(X, Y) -> ndarray of shape (len(X), len(Y)),</span>
+<span style="color: #74747c">    e.g. an instance from sklearn.gaussian_process.kernels (RBF, Matern, etc.).</span>
+
+<span style="color: #74747c">    Dual optimization problem</span>
+<span style="color: #74747c">    -------------------------</span>
+<span style="color: #74747c">    Given training data {(x_i, y_i)}_{i=1..n}, we solve for alpha, alpha* ∈ R^n:</span>
+
+<span style="color: #74747c">        minimize   1/2 (alpha - alpha*)^T K (alpha - alpha*) + epsilon 1^T (alpha + alpha*) - y^T (alpha - alpha*)</span>
+<span style="color: #74747c">        subject to 0 ≤ alpha_i ≤ C,</span>
+<span style="color: #74747c">                   0 ≤ alpha*_i ≤ C,</span>
+<span style="color: #74747c">                   1^T (alpha - alpha*) = 0.</span>
+
+<span style="color: #74747c">    Here K is the kernel Gram matrix. The solution defines coefficients</span>
+<span style="color: #74747c">    (alpha - alpha*) that weight support vectors in the prediction.</span>
+
+<span style="color: #74747c">    Prediction</span>
+<span style="color: #74747c">    ----------</span>
+<span style="color: #74747c">    For a test point x,</span>
+<span style="color: #74747c">        f(x) = Σ_i (alpha_i - alpha*_i) K(x_i, x) + b.</span>
+
+<span style="color: #74747c">    Notes</span>
+<span style="color: #74747c">    -----</span>
+<span style="color: #74747c">    * C > 0 is the box constraint (upper bound on alpha, alpha*): larger C penalizes</span>
+<span style="color: #74747c">      errors outside the epsilon-tube more strongly, i.e. weaker regularization.</span>
+<span style="color: #74747c">    * epsilon ≥ 0 defines the “epsilon-insensitive” zone around targets y_i where</span>
+<span style="color: #74747c">      deviations incur no loss.</span>
+<span style="color: #74747c">    * Input normalization (scaling by max norm) can be enabled for</span>
+<span style="color: #74747c">      numerical stability.</span>
+<span style="color: #74747c">    </span><span style="color: #74747c">"""</span>
+
+    <span style="color: #d73948">def</span> <span style="color: #4b69c6">__init__</span>(self, C<span style="color: #d73948">=</span><span style="color: #b60157">1</span><span style="color: #b60157">.</span><span style="color: #b60157">0</span>, epsilon<span style="color: #d73948">=</span><span style="color: #b60157">0</span><span style="color: #b60157">.</span><span style="color: #b60157">1</span>, kernel<span style="color: #d73948">=</span><span style="color: #d73948">None</span>, normalize<span style="color: #d73948">=</span><span style="color: #d73948">True</span>):
+        <span style="color: #d73948">if</span> kernel <span style="color: #d73948">is</span> <span style="color: #d73948">None</span>:
+            <span style="color: #d73948">raise</span> <span style="color: #4b69c6">ValueError</span>(<span style="color: #198810">"</span><span style="color: #198810">Provide an sklearn-compatible kernel instance (callable K(X, Y)).</span><span style="color: #198810">"</span>)
+        <span style="color: #d73948">self</span>.C <span style="color: #d73948">=</span> <span style="color: #4b69c6">float</span>(C)
+        <span style="color: #d73948">self</span>.epsilon <span style="color: #d73948">=</span> <span style="color: #4b69c6">float</span>(epsilon)
+        <span style="color: #d73948">self</span>.__sk_kernel <span style="color: #d73948">=</span> kernel
+        <span style="color: #d73948">self</span>.__normalize <span style="color: #d73948">=</span> <span style="color: #4b69c6">bool</span>(normalize)
+
+        <span style="color: #74747c">#</span><span style="color: #74747c"> Learned params</span>
+        <span style="color: #d73948">self</span>.__a <span style="color: #d73948">=</span> <span style="color: #d73948">None</span>             <span style="color: #74747c">#</span><span style="color: #74747c"> a</span>
+        <span style="color: #d73948">self</span>.__a_star <span style="color: #d73948">=</span> <span style="color: #d73948">None</span>        <span style="color: #74747c">#</span><span style="color: #74747c"> a*</span>
+        <span style="color: #d73948">self</span>.__coef <span style="color: #d73948">=</span> <span style="color: #d73948">None</span>          <span style="color: #74747c">#</span><span style="color: #74747c"> (a - a*)</span>
+        <span style="color: #d73948">self</span>.__bias <span style="color: #d73948">=</span> <span style="color: #b60157">0</span><span style="color: #b60157">.</span><span style="color: #b60157">0</span>
+        <span style="color: #d73948">self</span>.__training_X <span style="color: #d73948">=</span> <span style="color: #d73948">None</span>    <span style="color: #74747c">#</span><span style="color: #74747c"> numpy, scaled if normalize=True</span>
+        <span style="color: #d73948">self</span>.__norm <span style="color: #d73948">=</span> <span style="color: #b60157">1</span><span style="color: #b60157">.</span><span style="color: #b60157">0</span>
+        <span style="color: #d73948">self</span>.__support_mask <span style="color: #d73948">=</span> <span style="color: #d73948">None</span>  <span style="color: #74747c">#</span><span style="color: #74747c"> boolean mask over training samples</span>
+
+    <span style="color: #74747c">#</span><span style="color: #74747c"> ---- Sklearn-kernel bridge ----</span>
+    <span style="color: #d73948">def</span> <span style="color: #4b69c6">_kernel</span>(self, X1_np, X2_np):
+        <span style="color: #d73948">return</span> <span style="color: #d73948">self</span>.<span style="color: #4b69c6">__sk_kernel</span>(X1_np, X2_np)
+
+    <span style="color: #d73948">def</span> <span style="color: #4b69c6">fit</span>(self, X, y):
+        <span style="color: #74747c">"""</span>
+<span style="color: #74747c">        Fit ε-SVR in the dual form using quadratic programming.</span>
+
+<span style="color: #74747c">        Parameters</span>
+<span style="color: #74747c">        ----------</span>
+<span style="color: #74747c">        X : array-like of shape (n_samples, n_features)</span>
+<span style="color: #74747c">            Training input vectors.</span>
+<span style="color: #74747c">        y : array-like of shape (n_samples,)</span>
+<span style="color: #74747c">            Training target values.</span>
+
+<span style="color: #74747c">        Task</span>
+<span style="color: #74747c">        ----</span>
+<span style="color: #74747c">        * Optionally normalize X for stability.</span>
+<span style="color: #74747c">        * Build the kernel Gram matrix K(X, X).</span>
+<span style="color: #74747c">        * Formulate the dual quadratic program in variables z = [alpha; alpha*].</span>
+<span style="color: #74747c">        * Solve with a QP solver (e.g. cvxopt).</span>
+<span style="color: #74747c">        * Extract alpha, alpha*, coefficients (alpha - alpha*), and identify support vectors.</span>
+<span style="color: #74747c">        * Compute bias b from KKT conditions using near-margin samples.</span>
+
+<span style="color: #74747c">        Returns</span>
+<span style="color: #74747c">        -------</span>
+<span style="color: #74747c">        self : EpsilonSVR</span>
+<span style="color: #74747c">            Fitted model with dual variables and bias stored.</span>
+<span style="color: #74747c">        </span><span style="color: #74747c">"""</span>
+        X <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">asarray</span>(X, dtype<span style="color: #d73948">=</span>np.float64)
+        y <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">asarray</span>(y, dtype<span style="color: #d73948">=</span>np.float64).<span style="color: #4b69c6">ravel</span>()
+        n, <span style="color: #d73948">_</span> <span style="color: #d73948">=</span> X.shape
+
+        <span style="color: #74747c">#</span><span style="color: #74747c"> *****BEGINNING OF YOUR CODE (DO NOT DELETE THIS LINE)*****</span>
+        X_train <span style="color: #d73948">=</span> X
+
+        <span style="color: #d73948">if</span> <span style="color: #d73948">self</span>.__normalize:
+            <span style="color: #d73948">self</span>.__norm <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">max</span>(np.linalg.<span style="color: #4b69c6">norm</span>(X, axis<span style="color: #d73948">=</span><span style="color: #b60157">1</span>))
+            <span style="color: #d73948">if</span> <span style="color: #d73948">self</span>.__norm <span style="color: #d73948">></span> <span style="color: #b60157">0</span>:
+                X_train <span style="color: #d73948">=</span> X_train <span style="color: #d73948">/</span> <span style="color: #d73948">self</span>.__norm
+
+        <span style="color: #d73948">self</span>.__training_X <span style="color: #d73948">=</span> X_train
+
+        (
+            <span style="color: #198810">"""</span>
+<span style="color: #198810">                </span><span style="color: #198810">[K(x1, x1) ... K(x1, xn)]</span>
+<span style="color: #198810">            K = [  ...     ...    ...   ]</span>
+<span style="color: #198810">                [K(xn, x1) ... K(xn, xn)]</span>
+<span style="color: #198810">            </span><span style="color: #198810">"""</span>
+        )
+
+        K <span style="color: #d73948">=</span> <span style="color: #d73948">self</span>.<span style="color: #4b69c6">_kernel</span>(X_train, X_train) <span style="color: #74747c">#</span><span style="color: #74747c"> or just self.__sk_kernel(X)</span>
+
+        <span style="color: #74747c">#</span><span style="color: #74747c"> https://cvxopt.org/userguide/coneprog.html</span>
+
+        (
+            <span style="color: #198810">"""</span>
+<span style="color: #198810">            </span><span style="color: #198810">First part: cxopt wants to minimize 1/2 xᵀ P x + qᵀ x given the constraints:</span>
+<span style="color: #198810">            - Gx ≤ h</span>
+<span style="color: #198810">            - Ax = b</span>
+
+<span style="color: #198810">            We're given:</span>
+<span style="color: #198810">            n = 2 variables (α, α*)</span>
+<span style="color: #198810">            m = 3 constraints</span>
+<span style="color: #198810">            - 0 &lt;= α_i &lt;= C</span>
+<span style="color: #198810">            - 0 &lt;= α*_i &lt;= C</span>
+<span style="color: #198810">            - 1^T (α - α*) = 0</span>
+
+<span style="color: #198810">            Equality constraint:</span>
+<span style="color: #198810">            Say z = [α, α*] (vstack, z € R^(2n))</span>
+<span style="color: #198810">            Say A = [1, ..., 1, -1, ..., -1] € R^(2n)</span>
+<span style="color: #198810">                     ^^^^^^^^^ n times each</span>
+<span style="color: #198810">            Then Az = 0 is equivalent to the third constraint</span>
+
+<span style="color: #198810">            Inequality constraint:</span>
+<span style="color: #198810">            Gz ≤ h (component-wise inequality)</span>
+<span style="color: #198810">            needs to encode 0 &lt;= z &lt;= C</span>
+<span style="color: #198810">            Only -z &lt;= 0: G would be -identity, h would be 0 vector</span>
+<span style="color: #198810">            Both conditions:</span>
+<span style="color: #198810">            G = [-I I] (vstack, G € R^(4n x 2n)</span>
+<span style="color: #198810">            Then, G @ z = [-α0, ..., -αn, -α*0, ..., -α*n, α0, ..., αn, α*0, ..., α*n]</span>
+<span style="color: #198810">            And h = [0, ..., 0, C, ..., C]</span>
+<span style="color: #198810">            </span><span style="color: #198810">"""</span>
+        )
+
+        A <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">concatenate</span>([np.<span style="color: #4b69c6">ones</span>(n), <span style="color: #d73948">-</span>np.<span style="color: #4b69c6">ones</span>(n)]).<span style="color: #4b69c6">reshape</span>(<span style="color: #b60157">1</span>, <span style="color: #d73948">-</span><span style="color: #b60157">1</span>)
+        b <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">array</span>([<span style="color: #b60157">0</span>])
+
+        G <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">vstack</span>([<span style="color: #d73948">-</span>np.<span style="color: #4b69c6">eye</span>(<span style="color: #b60157">2</span> <span style="color: #d73948">*</span> n), np.<span style="color: #4b69c6">eye</span>(<span style="color: #b60157">2</span> <span style="color: #d73948">*</span> n)])
+        h <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">concatenate</span>([np.<span style="color: #4b69c6">zeros</span>(<span style="color: #b60157">2</span> <span style="color: #d73948">*</span> n), <span style="color: #d73948">self</span>.C <span style="color: #d73948">*</span> np.<span style="color: #4b69c6">ones</span>(<span style="color: #b60157">2</span> <span style="color: #d73948">*</span> n)])
+
+        (
+            <span style="color: #198810">"""</span>
+<span style="color: #198810">            </span><span style="color: #198810">Second part: cxopt minimizes</span>
+<span style="color: #198810">            1/2 xᵀ P x + qᵀ x</span>
+
+<span style="color: #198810">            First, 1/2 zᵀ P z should equal 1/2 (α - α*)ᵀ K (α - α*)</span>
+<span style="color: #198810">            (α - α*)ᵀ K (α - α*) = (α - α*)ᵀ (K α - K α*) = (αᵀ - α*ᵀ) (K α - K α*) = αᵀ K α - αᵀ K α* - α*ᵀ K α + α*ᵀ K α*</span>
+<span style="color: #198810">                                                                                            ^^^^^^^   ^^^^^^^ equal because K is symmetric (irrelevant?)</span>
+
+<span style="color: #198810">            If top-left block of P = K: P z = [Kα 0] (vstack), and zᵀ P z = αᵀ K α</span>
+<span style="color: #198810">            If bottom-right block of P = K: zᵀ P z = α*ᵀ K α*</span>
+<span style="color: #198810">            If top-right block of P = K: P z = [Kα* 0] and zᵀ P z = αᵀ K α*</span>
+<span style="color: #198810">            If bottom-left block of P = K: P z = [0 Kα] and zᵀ P z = α*ᵀ K α</span>
+<span style="color: #198810">            So: P = [K -K]</span>
+<span style="color: #198810">                    [-K K]</span>
+
+<span style="color: #198810">            Now, qᵀ z = ε 1ᵀ (α + α*) - yᵀ (α - α*)</span>
+<span style="color: #198810">            If q1 = ε 1: q1ᵀ z = ε 1ᵀ (α + α*)</span>
+<span style="color: #198810">            If q2 = [y -y] (vstack): q2ᵀ z = yᵀ (α - α*)</span>
+<span style="color: #198810">            So: q = ε 1ᵀ - [y -y]: qᵀ z = (q1 - q2)ᵀ z = q1ᵀ z - q2ᵀ z = ε 1ᵀ (α + α*) - yᵀ (α - α*)</span>
+<span style="color: #198810">            </span><span style="color: #198810">"""</span>
+        )
+
+        P <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">block</span>([[K, <span style="color: #d73948">-</span>K], [<span style="color: #d73948">-</span>K, K]])
+        q <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">concatenate</span>([
+            <span style="color: #d73948">self</span>.epsilon <span style="color: #d73948">*</span> np.<span style="color: #4b69c6">ones</span>(n) <span style="color: #d73948">-</span> y,
+            <span style="color: #d73948">self</span>.epsilon <span style="color: #d73948">*</span> np.<span style="color: #4b69c6">ones</span>(n) <span style="color: #d73948">+</span> y
+        ])
+
+        solution <span style="color: #d73948">=</span> cvxopt.solvers.<span style="color: #4b69c6">qp</span>(
+            cvxopt.<span style="color: #4b69c6">matrix</span>(P, tc<span style="color: #d73948">=</span><span style="color: #198810">"</span><span style="color: #198810">d</span><span style="color: #198810">"</span>),
+            cvxopt.<span style="color: #4b69c6">matrix</span>(q, tc<span style="color: #d73948">=</span><span style="color: #198810">"</span><span style="color: #198810">d</span><span style="color: #198810">"</span>),
+            cvxopt.<span style="color: #4b69c6">matrix</span>(G, tc<span style="color: #d73948">=</span><span style="color: #198810">"</span><span style="color: #198810">d</span><span style="color: #198810">"</span>),
+            cvxopt.<span style="color: #4b69c6">matrix</span>(h, tc<span style="color: #d73948">=</span><span style="color: #198810">"</span><span style="color: #198810">d</span><span style="color: #198810">"</span>),
+            cvxopt.<span style="color: #4b69c6">matrix</span>(A, tc<span style="color: #d73948">=</span><span style="color: #198810">"</span><span style="color: #198810">d</span><span style="color: #198810">"</span>),
+            cvxopt.<span style="color: #4b69c6">matrix</span>(b, tc<span style="color: #d73948">=</span><span style="color: #198810">"</span><span style="color: #198810">d</span><span style="color: #198810">"</span>)
+        )
+
+        z <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">asarray</span>(solution[<span style="color: #198810">"</span><span style="color: #198810">x</span><span style="color: #198810">"</span>]).<span style="color: #4b69c6">ravel</span>()
+        <span style="color: #d73948">self</span>.__a <span style="color: #d73948">=</span> z[:n]
+        <span style="color: #d73948">self</span>.__a_star <span style="color: #d73948">=</span> z[n:]
+        <span style="color: #d73948">self</span>.__coef <span style="color: #d73948">=</span> <span style="color: #d73948">self</span>.__a <span style="color: #d73948">-</span> <span style="color: #d73948">self</span>.__a_star
+        <span style="color: #d73948">self</span>.__bias <span style="color: #d73948">=</span> <span style="color: #4b69c6">float</span>(solution[<span style="color: #198810">"</span><span style="color: #198810">y</span><span style="color: #198810">"</span>][<span style="color: #b60157">0</span>])
+        <span style="color: #74747c">#</span><span style="color: #74747c"> *****END OF YOUR CODE (DO NOT DELETE THIS LINE)*****</span>
+
+        <span style="color: #d73948">return</span> <span style="color: #d73948">self</span>
+
+    <span style="color: #d73948">def</span> <span style="color: #4b69c6">_k_train_test</span>(self, Xtest_scaled):
+        <span style="color: #d73948">return</span> <span style="color: #d73948">self</span>.<span style="color: #4b69c6">_kernel</span>(<span style="color: #d73948">self</span>.__training_X, Xtest_scaled)  <span style="color: #74747c">#</span><span style="color: #74747c"> (n_train, n_test)</span>
+
+    <span style="color: #d73948">def</span> <span style="color: #4b69c6">predict</span>(self, X):
+        <span style="color: #74747c">"""</span>
+<span style="color: #74747c">        Predict regression outputs for new data using the dual form.</span>
+
+<span style="color: #74747c">        For each test point x, compute:</span>
+<span style="color: #74747c">            f(x) = Σ_i (alpha_i - alpha*_i) K(x_i, x) + b,</span>
+<span style="color: #74747c">        where the sum runs over support vectors.</span>
+
+<span style="color: #74747c">        Parameters</span>
+<span style="color: #74747c">        ----------</span>
+<span style="color: #74747c">        X : array-like of shape (m, n_features)</span>
+<span style="color: #74747c">            Test input vectors.</span>
+
+<span style="color: #74747c">        Returns</span>
+<span style="color: #74747c">        -------</span>
+<span style="color: #74747c">        y_pred : np.ndarray of shape (m,)</span>
+<span style="color: #74747c">            Predicted target values.</span>
+<span style="color: #74747c">        </span><span style="color: #74747c">"""</span>
+
+        <span style="color: #d73948">if</span> <span style="color: #d73948">self</span>.__coef <span style="color: #d73948">is</span> <span style="color: #d73948">None</span>:
+            <span style="color: #d73948">raise</span> <span style="color: #4b69c6">RuntimeError</span>(<span style="color: #198810">"</span><span style="color: #198810">Model is not fit yet.</span><span style="color: #198810">"</span>)
+
+        X <span style="color: #d73948">=</span> np.<span style="color: #4b69c6">asarray</span>(X, dtype<span style="color: #d73948">=</span>np.float64)
+
+        <span style="color: #74747c">#</span><span style="color: #74747c"> *****BEGINNING OF YOUR CODE (DO NOT DELETE THIS LINE)*****</span>
+        X_val <span style="color: #d73948">=</span> X
+        <span style="color: #d73948">if</span> <span style="color: #d73948">self</span>.__norm <span style="color: #d73948">></span> <span style="color: #b60157">0</span>:
+            X_val <span style="color: #d73948">=</span> X_val <span style="color: #d73948">/</span> <span style="color: #d73948">self</span>.__norm
+
+        K <span style="color: #d73948">=</span> <span style="color: #d73948">self</span>.<span style="color: #4b69c6">_kernel</span>(<span style="color: #d73948">self</span>.__training_X, X_val)
+        y_pred <span style="color: #d73948">=</span> <span style="color: #d73948">self</span>.__coef <span style="color: #d73948">@</span> K <span style="color: #d73948">+</span> <span style="color: #d73948">self</span>.__bias
+        <span style="color: #74747c">#</span><span style="color: #74747c"> *****END OF YOUR CODE (DO NOT DELETE THIS LINE)*****</span>
+
+        <span style="color: #d73948">return</span> y_pred</code></pre><style>
+/* Design tokens */
+:root {
+  color-scheme: light;
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --surface-soft: #f5f2eb;
+  --ink: #1d2025;
+  --ink-soft: #3f444c;
+  --muted: #6c717a;
+  --border: #e6e1d7;
+  --border-strong: #d3cdc0;
+  --accent: #2d5f8a;
+  --accent-strong: #1f4667;
+  --link-line: rgba(45, 95, 138, 0.32);
+  --code-bg: #f4f1ea;
+  --shadow-sm: 0 1px 2px rgba(29, 32, 37, 0.05);
+  --shadow-md: 0 16px 34px -18px rgba(29, 32, 37, 0.28);
+  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
+  --mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #15171b;
+    --surface: #1c1f25;
+    --surface-soft: #23262d;
+    --ink: #eceef2;
+    --ink-soft: #c9cdd5;
+    --muted: #99a0aa;
+    --border: #2d323b;
+    --border-strong: #3c424d;
+    --accent: #8db8e2;
+    --accent-strong: #b9d6f2;
+    --link-line: rgba(141, 184, 226, 0.36);
+    --code-bg: #20242b;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 18px 38px -20px rgba(0, 0, 0, 0.7);
+  }
+}
+
+/* Page canvas */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--bg);
+}
+
+body {
+  margin: 0 auto;
+  max-width: 44rem;
+  padding: clamp(2.5rem, 7vw, 5rem) clamp(1.25rem, 5vw, 2.5rem) 7rem;
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  line-height: 1.72;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* The index is the only page without the duplicated h1 + h2 title pair. */
+body:not(:has(h1 + h2)) {
+  max-width: 60rem;
+}
+
+/* Headings */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--serif);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  scroll-margin-top: 2rem;
+}
+
+h1 {
+  margin: 0 0 2rem;
+  font-size: clamp(2.7rem, 7vw, 3.9rem);
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  margin: 2.7rem 0 1rem;
+  font-size: clamp(2rem, 5vw, 2.7rem);
+}
+
+h3 {
+  margin: 2.5rem 0 0.9rem;
+  font-size: 1.45rem;
+}
+
+h4 {
+  margin: 2rem 0 0.7rem;
+  font-size: 1.16rem;
+}
+
+/* Index hero */
+body:not(:has(h1 + h2)) h1 {
+  margin: 0 0 1.4rem;
+  color: var(--accent);
+  font-size: clamp(2.3rem, 5vw, 3.2rem);
+}
+
+/* Index category headings */
+body:not(:has(h1 + h2)) h3 {
+  margin: 2.75rem 0 0;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--serif);
+  font-size: clamp(1.3rem, 2.4vw, 1.55rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-transform: none;
+  color: var(--ink);
+}
+
+/* Term page title */
+body:has(h1 + h2) > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+body:has(h1 + h2) h2:first-of-type {
+  margin: 0 0 2.4rem;
+  padding-bottom: 1.35rem;
+  border-bottom: 1px solid var(--border);
+  font-size: clamp(2.35rem, 6vw, 3.4rem);
+  letter-spacing: -0.025em;
+}
+
+/* Term page back link */
+.backlink-row {
+  margin: 0 0 1.75rem;
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.backlink-row a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--border-strong);
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.backlink-row a:hover {
+  color: var(--accent);
+  text-decoration-color: var(--link-line);
+}
+
+.backlink-row a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* Text */
+p {
+  margin: 0 0 1.2rem;
+  text-wrap: pretty;
+}
+
+strong, b {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+em, i { font-style: italic; }
+
+small {
+  font-size: 0.875em;
+  color: var(--muted);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 0.075em;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--link-line);
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+a:hover {
+  color: var(--accent-strong);
+  text-decoration-color: currentColor;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* Index cards */
+body:not(:has(h1 + h2)) h3 + p {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.65rem;
+  margin: 1.05rem 0 0;
+}
+
+body:not(:has(h1 + h2)) h3 + p a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-height: 3.35rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+body:not(:has(h1 + h2)) h3 + p a::after {
+  content: '→';
+  font-family: var(--sans);
+  font-weight: 400;
+  color: var(--accent);
+  opacity: 0.55;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+body:not(:has(h1 + h2)) h3 + p a:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  box-shadow: var(--shadow-md);
+  text-decoration: none;
+}
+
+body:not(:has(h1 + h2)) h3 + p a:hover::after {
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+/* Lists */
+ul, ol {
+  margin: 0 0 1.4rem;
+  padding-left: 1.35rem;
+}
+
+li {
+  margin: 0.35rem 0;
+  padding-left: 0.2rem;
+}
+
+li::marker { color: var(--accent); }
+li p { margin-bottom: 0.6rem; }
+
+/* Mathematics */
+@font-face {
+  font-family: 'MathBoldFallback';
+  src: local('Cambria Math'), local('CambriaMath');
+  unicode-range: U+1D400-1D7FF;
+}
+
+math {
+  font-size: 1.06em;
+  font-family: 'MathBoldFallback', 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', 'DejaVu Math TeX Gyre', serif;
+  font-synthesis: weight;
+}
+
+math[display='block'] {
+  margin: 1.55rem 0;
+  padding: 0.15rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* Code */
+code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  color: var(--ink-soft);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  padding: 0.1em 0.38em;
+}
+
+pre {
+  margin: 1.6rem 0;
+  padding: 1.1rem 1.25rem;
+  overflow-x: auto;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-sm);
+  line-height: 1.5;
+  tab-size: 4;
+}
+
+pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  white-space: pre;
+}
+
+pre::-webkit-scrollbar { height: 8px; }
+pre::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* Media */
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.8rem auto;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+iframe {
+  display: block;
+  width: 100%;
+  min-height: 26rem;
+  margin: 2.75rem 0;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.8rem !important;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Embedded visualizations get their own generous vertical breathing room. */
+p:has(> iframe) {
+  margin: clamp(2.75rem, 6vw, 4rem) 0;
+}
+
+p:has(> iframe) > iframe {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* Visualizations get a wider column than the prose. */
+body:has(h1 + h2) iframe {
+  --viz-width: min(calc(100vw - 3rem), 56rem);
+  width: var(--viz-width) !important;
+  max-width: none;
+  margin-left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Blocks and tables */
+blockquote {
+  margin: 1.6rem 0;
+  padding: 0.9rem 1.2rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 0.6rem 0.6rem 0;
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+
+blockquote p:last-child { margin-bottom: 0; }
+
+hr {
+  width: 40%;
+  height: 1px;
+  margin: 3rem auto;
+  border: 0;
+  background: var(--border-strong);
+}
+
+table {
+  width: 100%;
+  margin: 1.6rem 0;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+th, td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  background: var(--surface-soft);
+  font-weight: 650;
+}
+
+tbody tr:hover { background: var(--surface-soft); }
+
+dl { margin: 1.5rem 0; }
+
+dt {
+  margin-top: 1rem;
+  font-weight: 650;
+}
+
+dd {
+  margin: 0.25rem 0 0 1.25rem;
+  color: var(--ink-soft);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+/* Responsive */
+@media (max-width: 620px) {
+  body {
+    padding-top: 2.75rem;
+    font-size: 1rem;
+    line-height: 1.68;
+  }
+
+  body:not(:has(h1 + h2)) h1 {
+    font-size: clamp(2rem, 9vw, 2.6rem);
+  }
+
+  body:not(:has(h1 + h2)) h3 { margin-top: 2.35rem; }
+
+  body:has(h1 + h2) h2:first-of-type {
+    margin-bottom: 1.9rem;
+    font-size: clamp(2rem, 10vw, 2.6rem);
+  }
+
+  pre { padding: 0.95rem 1rem; }
+  img, iframe { border-radius: 0.65rem; }
+}
+
+@media (max-width: 520px) {
+  body:not(:has(h1 + h2)) h3 + p { grid-template-columns: 1fr; }
+}
+
+/* Print */
+@media print {
+  :root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-soft: #f5f5f5;
+    --ink: #000000;
+    --ink-soft: #222222;
+    --muted: #555555;
+    --border: #cccccc;
+    --border-strong: #aaaaaa;
+    --accent: #000000;
+    --accent-strong: #000000;
+    --link-line: #000000;
+    --code-bg: #f5f5f5;
+  }
+
+  html { background: none; }
+  body { max-width: none; padding: 0; }
+  .backlink-row { display: none; }
+  a { color: inherit; }
+  pre, img, iframe, blockquote { break-inside: avoid; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+</style></body></html>

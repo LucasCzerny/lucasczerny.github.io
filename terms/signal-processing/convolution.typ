@@ -4,7 +4,7 @@ A convolution is an operation where one function is shifted across another funct
 
 $f$ usually stays in place while $g$ moves across the $x$-axis. At each $t$, the integral of their product is calculated from $-∞$ to $+∞$.
 
-$ (f * g)(t) := integral_(-oo)^(+oo) f(tau) g(t - tau) dif tau $
+$ (f * g)(t) := integral_(-oo)^(+oo) f(tau) g(t - tau) dif tau . $
 
 The order doesn't matter; $(f * g)(t) = (g * f)(t)$.
 
@@ -24,7 +24,7 @@ If the boxes are not the same size, then the result is this wedge shape:
     style: "width: 100%; height: 720px; border: 1px solid #ddd; border-radius: 8px;",
 ))
 
-When two boxes of equal size are convolved to a triangle and then that triangle is convolved with another box, the results is a gaussian-like shape:
+When two boxes of equal size are convolved to a triangle and then that triangle is convolved with another box, the results is a Gaussian-like shape:
 
 #html.elem("iframe", attrs: (
     src: "../../../assets/visualizations/convolution/three-boxes.html",
@@ -32,7 +32,7 @@ When two boxes of equal size are convolved to a triangle and then that triangle 
     style: "width: 100%; height: 720px; border: 1px solid #ddd; border-radius: 8px;",
 ))
 
-The more this process is repeated, the closer the result gets to a normal distribution! This is the #link("../probablity/central-limit-theorem.html")[central limit theorem] in action.
+The more this process is repeated, the closer the result gets to a normal distribution! This is the #link("../probability/central-limit-theorem.html")[central limit theorem] in action.
 
 #html.elem("iframe", attrs: (
     src: "../../../assets/visualizations/convolution/ten-boxes.html",

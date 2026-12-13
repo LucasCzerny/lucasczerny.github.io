@@ -9,12 +9,25 @@
 	#link("terms/computer-vision-basics/laplacian-pyramid.html")[Laplacian Pyramid]
 	#heading(level: 2)[Cool Math Stuff]
 	#link("terms/cool-math-stuff/complex-number-rotation.html")[Complex Number Rotation]
-	#heading(level: 2)[Probablity]
-	#link("terms/probablity/bayes-theorem.html")[Bayes Theorem]
-	#link("terms/probablity/central-limit-theorem.html")[Central Limit Theorem]
-	#link("terms/probablity/probability-densities.html")[Probability Densities]
-	#link("terms/probablity/random-variable.html")[Random Variable]
-	#link("terms/probablity/uncertainty.html")[Uncertainty]
+	#heading(level: 2)[Machine Learning]
+	#link("terms/machine-learning/bayesian-linear-regression.html")[Bayesian Linear Regression]
+	#link("terms/machine-learning/decision-theory.html")[Decision Theory]
+	#link("terms/machine-learning/gaussian-process.html")[Gaussian Process]
+	#link("terms/machine-learning/kernel-methods.html")[Kernel Methods]
+	#link("terms/machine-learning/linear-basis-function-models.html")[Linear Basis Function Models]
+	#link("terms/machine-learning/maximum-likelihood.html")[Maximum Likelihood]
+	#link("terms/machine-learning/overfitting.html")[Overfitting]
+	#link("terms/machine-learning/regression.html")[Regression]
+	#heading(level: 2)[Probability]
+	#link("terms/probability/bayes-theorem.html")[Bayes Theorem]
+	#link("terms/probability/central-limit-theorem.html")[Central Limit Theorem]
+	#link("terms/probability/covariance.html")[Covariance]
+	#link("terms/probability/expectation.html")[Expectation]
+	#link("terms/probability/gaussian-distribution.html")[Gaussian Distribution]
+	#link("terms/probability/probability-densities.html")[Probability Densities]
+	#link("terms/probability/random-variable.html")[Random Variable]
+	#link("terms/probability/uncertainty.html")[Uncertainty]
+	#link("terms/probability/variance.html")[Variance]
 	#heading(level: 2)[Signal Processing]
 	#link("terms/signal-processing/common-fourier-transforms.html")[Common Fourier Transforms]
 	#link("terms/signal-processing/convolution-theorem.html")[Convolution Theorem]
@@ -60,38 +73,122 @@
 	#include "style.typ"
 ]
 
-#document("terms/probablity/bayes-theorem.html", title: [Bayes Theorem])[
+#document("terms/machine-learning/bayesian-linear-regression.html", title: [Bayesian Linear Regression])[
 	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
 	#title()
-	#include "terms/probablity/bayes-theorem.typ"
+	#include "terms/machine-learning/bayesian-linear-regression.typ"
 	#include "style.typ"
 ]
 
-#document("terms/probablity/central-limit-theorem.html", title: [Central Limit Theorem])[
+#document("terms/machine-learning/decision-theory.html", title: [Decision Theory])[
 	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
 	#title()
-	#include "terms/probablity/central-limit-theorem.typ"
+	#include "terms/machine-learning/decision-theory.typ"
 	#include "style.typ"
 ]
 
-#document("terms/probablity/probability-densities.html", title: [Probability Densities])[
+#document("terms/machine-learning/gaussian-process.html", title: [Gaussian Process])[
 	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
 	#title()
-	#include "terms/probablity/probability-densities.typ"
+	#include "terms/machine-learning/gaussian-process.typ"
 	#include "style.typ"
 ]
 
-#document("terms/probablity/random-variable.html", title: [Random Variable])[
+#document("terms/machine-learning/kernel-methods.html", title: [Kernel Methods])[
 	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
 	#title()
-	#include "terms/probablity/random-variable.typ"
+	#include "terms/machine-learning/kernel-methods.typ"
 	#include "style.typ"
 ]
 
-#document("terms/probablity/uncertainty.html", title: [Uncertainty])[
+#document("terms/machine-learning/linear-basis-function-models.html", title: [Linear Basis Function Models])[
 	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
 	#title()
-	#include "terms/probablity/uncertainty.typ"
+	#include "terms/machine-learning/linear-basis-function-models.typ"
+	#include "style.typ"
+]
+
+#document("terms/machine-learning/maximum-likelihood.html", title: [Maximum Likelihood])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/machine-learning/maximum-likelihood.typ"
+	#include "style.typ"
+]
+
+#document("terms/machine-learning/overfitting.html", title: [Overfitting])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/machine-learning/overfitting.typ"
+	#include "style.typ"
+]
+
+#document("terms/machine-learning/regression.html", title: [Regression])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/machine-learning/regression.typ"
+	#include "style.typ"
+]
+
+#document("terms/probability/bayes-theorem.html", title: [Bayes Theorem])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/probability/bayes-theorem.typ"
+	#include "style.typ"
+]
+
+#document("terms/probability/central-limit-theorem.html", title: [Central Limit Theorem])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/probability/central-limit-theorem.typ"
+	#include "style.typ"
+]
+
+#document("terms/probability/covariance.html", title: [Covariance])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/probability/covariance.typ"
+	#include "style.typ"
+]
+
+#document("terms/probability/expectation.html", title: [Expectation])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/probability/expectation.typ"
+	#include "style.typ"
+]
+
+#document("terms/probability/gaussian-distribution.html", title: [Gaussian Distribution])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/probability/gaussian-distribution.typ"
+	#include "style.typ"
+]
+
+#document("terms/probability/probability-densities.html", title: [Probability Densities])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/probability/probability-densities.typ"
+	#include "style.typ"
+]
+
+#document("terms/probability/random-variable.html", title: [Random Variable])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/probability/random-variable.typ"
+	#include "style.typ"
+]
+
+#document("terms/probability/uncertainty.html", title: [Uncertainty])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/probability/uncertainty.typ"
+	#include "style.typ"
+]
+
+#document("terms/probability/variance.html", title: [Variance])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]
+	#title()
+	#include "terms/probability/variance.typ"
 	#include "style.typ"
 ]
 

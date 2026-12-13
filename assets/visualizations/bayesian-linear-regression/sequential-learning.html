@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sequential Bayesian learning</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .figure {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .figure canvas {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    margin: auto;
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <div class="figure">
+    <canvas id="figure" width="900" height="1000" role="img" aria-labelledby="figTitle figDesc"></canvas>
+  </div>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var canvas = document.getElementById('figure');
+  var ctx = canvas.getContext('2d');
+
+  var css = getComputedStyle(document.documentElement);
+  function token(name, fallback) {
+    return (css.getPropertyValue(name) || fallback).trim() || fallback;
+  }
+  var ink = token('--ink', '#1d2025');
+  var muted = token('--muted', '#6c717a');
+  var border = token('--border', '#e6e1d7');
+  var surface = token('--surface', '#ffffff');
+  var accent = token('--accent', '#2d5f8a');
+
+  var W = 900;
+  var H = 1000;
+  var COLS = [70, 350, 630];
+  var ROWS = [70, 300, 530, 760];
+  var CELL = 200;
+  var PX = 32;
+  var PY = 8;
+  var PLOT = 160;
+
+  var ALPHA = 2.0;
+  var BETA = 25.0;
+  var DATA = [
+    { x: 0.85, t: 0.14 },
+    { x: -0.80, t: -0.66 },
+    { x: 0.20, t: -0.17 }
+  ];
+
+  function mulberry32(seed) {
+    return function () {
+      seed |= 0;
+      seed = (seed + 0x6d2b79f5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function gaussian(rng) {
+    var u = Math.max(rng(), 1e-9);
+    var v = rng();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  function inv2(m) {
+    var det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
+    return [
+      [m[1][1] / det, -m[0][1] / det],
+      [-m[1][0] / det, m[0][0] / det]
+    ];
+  }
+
+  function cholesky(cov) {
+    var l11 = Math.sqrt(cov[0][0]);
+    var l21 = cov[1][0] / l11;
+    var l22 = Math.sqrt(Math.max(cov[1][1] - l21 * l21, 1e-12));
+    return [[l11, 0], [l21, l22]];
+  }
+
+  function posterior(n) {
+    var a = ALPHA;
+    var A = [[a, 0], [0, a]];
+    var b = [0, 0];
+    for (var i = 0; i < n; i += 1) {
+      var x = DATA[i].x;
+      var t = DATA[i].t;
+      A[0][0] += BETA;
+      A[0][1] += BETA * x;
+      A[1][0] += BETA * x;
+      A[1][1] += BETA * x * x;
+      b[0] += BETA * t;
+      b[1] += BETA * x * t;
+    }
+    var cov = inv2(A);
+    return {
+      mean: [
+        cov[0][0] * b[0] + cov[0][1] * b[1],
+        cov[1][0] * b[0] + cov[1][1] * b[1]
+      ],
+      cov: cov
+    };
+  }
+
+  function gaussianDensity(mean, cov, w0, w1) {
+    var inv = inv2(cov);
+    var dx = w0 - mean[0];
+    var dy = w1 - mean[1];
+    var q = inv[0][0] * dx * dx + 2 * inv[0][1] * dx * dy + inv[1][1] * dy * dy;
+    return Math.exp(-0.5 * q);
+  }
+
+  var colorStops = [
+    [0.00, [3, 7, 45]],
+    [0.22, [12, 38, 150]],
+    [0.43, [0, 158, 230]],
+    [0.62, [85, 224, 125]],
+    [0.78, [246, 235, 56]],
+    [1.00, [239, 44, 26]]
+  ];
+
+  function heatColor(t) {
+    t = Math.max(0, Math.min(1, t));
+    for (var i = 1; i < colorStops.length; i += 1) {
+      if (t <= colorStops[i][0]) {
+        var a = colorStops[i - 1];
+        var b = colorStops[i];
+        var u = (t - a[0]) / (b[0] - a[0] || 1);
+        return [
+          Math.round(a[1][0] + (b[1][0] - a[1][0]) * u),
+          Math.round(a[1][1] + (b[1][1] - a[1][1]) * u),
+          Math.round(a[1][2] + (b[1][2] - a[1][2]) * u)
+        ];
+      }
+    }
+    return colorStops[colorStops.length - 1][1];
+  }
+
+  function plotBox(cx, cy) {
+    return { x: cx + PX, y: cy + PY, w: PLOT, h: PLOT };
+  }
+
+  function heatmap(cx, cy, density) {
+    var box = plotBox(cx, cy);
+    var G = 96;
+    var off = document.createElement('canvas');
+    off.width = G;
+    off.height = G;
+    var octx = off.getContext('2d');
+    var img = octx.createImageData(G, G);
+    var values = new Float32Array(G * G);
+    var max = 0;
+    for (var iy = 0; iy < G; iy += 1) {
+      var w1 = 1 - 2 * (iy + 0.5) / G;
+      for (var ix = 0; ix < G; ix += 1) {
+        var w0 = -1 + 2 * (ix + 0.5) / G;
+        var v = density(w0, w1);
+        values[iy * G + ix] = v;
+        if (v > max) max = v;
+      }
+    }
+    max = max || 1;
+    for (var j = 0; j < G; j += 1) {
+      for (var i = 0; i < G; i += 1) {
+        var value = Math.pow(values[j * G + i] / max, 0.72);
+        var rgb = heatColor(value);
+        var p = (j * G + i) * 4;
+        img.data[p] = rgb[0];
+        img.data[p + 1] = rgb[1];
+        img.data[p + 2] = rgb[2];
+        img.data[p + 3] = 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(off, box.x, box.y, box.w, box.h);
+    drawFrame(box, 'w0', 'w1', false);
+  }
+
+  function drawFrame(box, xLabel, yLabel, withArrows) {
+    ctx.save();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box.x, box.y, box.w, box.h);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(box.x, box.y + box.h);
+    ctx.lineTo(box.x + box.w, box.y + box.h);
+    ctx.moveTo(box.x, box.y + box.h);
+    ctx.lineTo(box.x, box.y);
+    ctx.stroke();
+    if (withArrows) {
+      ctx.beginPath();
+      ctx.moveTo(box.x + box.w - 7, box.y + box.h - 3);
+      ctx.lineTo(box.x + box.w, box.y + box.h);
+      ctx.lineTo(box.x + box.w - 7, box.y + box.h + 3);
+      ctx.moveTo(box.x + 3, box.y + 7);
+      ctx.lineTo(box.x, box.y);
+      ctx.lineTo(box.x - 3, box.y + 7);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = muted;
+    ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    [-1, 0, 1].forEach(function (v) {
+      var px = box.x + ((v + 1) / 2) * box.w;
+      ctx.fillText(String(v).replace('-', '\u2212'), px, box.y + box.h + 6);
+    });
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    [-1, 0, 1].forEach(function (v) {
+      var py = box.y + box.h - ((v + 1) / 2) * box.h;
+      ctx.fillText(String(v).replace('-', '\u2212'), box.x - 6, py);
+    });
+
+    drawMathLabel(xLabel, '', box.x + box.w / 2, box.y + box.h + 28, 'center', 14);
+    drawMathLabel(yLabel, '', box.x - 34, box.y + box.h / 2, 'center', 14);
+    ctx.restore();
+  }
+
+  function drawMathLabel(base, sub, x, y, align, size) {
+    ctx.save();
+    ctx.fillStyle = ink;
+    ctx.font = 'italic ' + size + 'px "Iowan Old Style", Georgia, serif';
+    var w1 = ctx.measureText(base).width;
+    var w2 = 0;
+    ctx.font = Math.round(size * 0.64) + 'px "Iowan Old Style", Georgia, serif';
+    if (sub) w2 = ctx.measureText(sub).width;
+    var start = align === 'center' ? x - (w1 + w2) / 2 : x;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'italic ' + size + 'px "Iowan Old Style", Georgia, serif';
+    ctx.fillText(base, start, y);
+    if (sub) {
+      ctx.font = Math.round(size * 0.64) + 'px "Iowan Old Style", Georgia, serif';
+      ctx.fillText(sub, start + w1, y + size * 0.28);
+    }
+    ctx.restore();
+  }
+
+  function dataPlot(cx, cy, n) {
+    var box = plotBox(cx, cy);
+    ctx.save();
+    ctx.fillStyle = surface;
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+
+    var params = posterior(n);
+    var L = cholesky(params.cov);
+    var rng = mulberry32(1000 + n * 31);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(box.x, box.y, box.w, box.h);
+    ctx.clip();
+    ctx.strokeStyle = '#e33b32';
+    ctx.lineWidth = 1.35;
+    ctx.globalAlpha = 0.88;
+    for (var k = 0; k < 6; k += 1) {
+      var z1 = gaussian(rng);
+      var z2 = gaussian(rng);
+      var w0 = params.mean[0] + L[0][0] * z1;
+      var w1 = params.mean[1] + L[1][0] * z1 + L[1][1] * z2;
+      var xa = -1;
+      var xb = 1;
+      var ya = w0 + w1 * xa;
+      var yb = w0 + w1 * xb;
+      ctx.beginPath();
+      ctx.moveTo(box.x + ((xa + 1) / 2) * box.w, box.y + box.h - ((ya + 1) / 2) * box.h);
+      ctx.lineTo(box.x + ((xb + 1) / 2) * box.w, box.y + box.h - ((yb + 1) / 2) * box.h);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    for (var i = 0; i < n; i += 1) {
+      var px = box.x + ((DATA[i].x + 1) / 2) * box.w;
+      var py = box.y + box.h - ((DATA[i].t + 1) / 2) * box.h;
+      ctx.beginPath();
+      ctx.arc(px, py, 3.7, 0, Math.PI * 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    drawFrame(box, 'x', 'y', true);
+    ctx.restore();
+  }
+
+  function drawColumnHeader(text, x) {
+    ctx.save();
+    ctx.fillStyle = ink;
+    ctx.font = '15px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, 34);
+    ctx.restore();
+  }
+
+  drawColumnHeader('likelihood', COLS[0] + CELL / 2);
+  drawColumnHeader('prior/posterior', COLS[1] + CELL / 2);
+  drawColumnHeader('data space', COLS[2] + CELL / 2);
+
+  for (var row = 0; row < 4; row += 1) {
+    var y = ROWS[row];
+    var n = row;
+    if (row > 0) {
+      var obs = DATA[row - 1];
+      heatmap(COLS[0], y, (function (o) {
+        return function (w0, w1) {
+          var r = o.t - w0 - w1 * o.x;
+          return Math.exp(-0.5 * BETA * r * r);
+        };
+      })(obs));
+    }
+    var params = posterior(n);
+    heatmap(COLS[1], y, function (w0, w1) {
+      return gaussianDensity(params.mean, params.cov, w0, w1);
+    });
+    dataPlot(COLS[2], y, n);
+  }
+
+  canvas.setAttribute('aria-label', 'Four rows showing sequential Bayesian learning: the likelihood of the current observation, the posterior over the weights, and the corresponding lines in data space. The posterior becomes more concentrated as observations accumulate.');
+</script>
+</body>
+</html>

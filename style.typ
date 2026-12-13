@@ -1,7 +1,5 @@
-// Shared visual design for the generated glossary pages.
-// Everything is intentionally self-contained: one inline stylesheet, no network fonts.
 #html.elem("style")[#text("
-/* ---------- Design tokens ---------- */
+/* Design tokens */
 :root {
   color-scheme: light;
   --bg: #fbfaf7;
@@ -43,7 +41,7 @@
   }
 }
 
-/* ---------- Page canvas ---------- */
+/* Page canvas */
 *, *::before, *::after { box-sizing: border-box; }
 
 html {
@@ -67,7 +65,7 @@ body:not(:has(h1 + h2)) {
   max-width: 60rem;
 }
 
-/* ---------- Headings ---------- */
+/* Headings */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--serif);
   color: var(--ink);
@@ -102,17 +100,8 @@ h4 {
 /* Index hero */
 body:not(:has(h1 + h2)) h1 {
   margin: 0 0 1.4rem;
-  font-size: clamp(3rem, 8vw, 4.6rem);
-}
-
-body:not(:has(h1 + h2)) h1::after {
-  content: '';
-  display: block;
-  width: 3.75rem;
-  height: 3px;
-  margin-top: 1.6rem;
-  border-radius: 999px;
-  background: var(--accent);
+  color: var(--accent);
+  font-size: clamp(2.3rem, 5vw, 3.2rem);
 }
 
 /* Index category headings */
@@ -150,7 +139,7 @@ body:has(h1 + h2) h2:first-of-type {
   letter-spacing: -0.025em;
 }
 
-/* ---------- Term page back link ---------- */
+/* Term page back link */
 .backlink-row {
   margin: 0 0 1.75rem;
   font-family: var(--sans);
@@ -179,7 +168,7 @@ body:has(h1 + h2) h2:first-of-type {
   border-radius: 3px;
 }
 
-/* ---------- Text ---------- */
+/* Text */
 p {
   margin: 0 0 1.2rem;
   text-wrap: pretty;
@@ -217,7 +206,7 @@ a:focus-visible {
   border-radius: 3px;
 }
 
-/* ---------- Index cards ---------- */
+/* Index cards */
 body:not(:has(h1 + h2)) h3 + p {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
@@ -266,7 +255,7 @@ body:not(:has(h1 + h2)) h3 + p a:hover::after {
   transform: translateX(3px);
 }
 
-/* ---------- Lists ---------- */
+/* Lists */
 ul, ol {
   margin: 0 0 1.4rem;
   padding-left: 1.35rem;
@@ -280,8 +269,18 @@ li {
 li::marker { color: var(--accent); }
 li p { margin-bottom: 0.6rem; }
 
-/* ---------- Mathematics ---------- */
-math { font-size: 1.06em; }
+/* Mathematics */
+@font-face {
+  font-family: 'MathBoldFallback';
+  src: local('Cambria Math'), local('CambriaMath');
+  unicode-range: U+1D400-1D7FF;
+}
+
+math {
+  font-size: 1.06em;
+  font-family: 'MathBoldFallback', 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', 'DejaVu Math TeX Gyre', serif;
+  font-synthesis: weight;
+}
 
 math[display='block'] {
   margin: 1.55rem 0;
@@ -290,7 +289,7 @@ math[display='block'] {
   overflow-y: hidden;
 }
 
-/* ---------- Code ---------- */
+/* Code */
 code {
   font-family: var(--mono);
   font-size: 0.86em;
@@ -329,7 +328,7 @@ pre::-webkit-scrollbar-thumb {
   border-radius: 999px;
 }
 
-/* ---------- Media ---------- */
+/* Media */
 img {
   display: block;
   max-width: 100%;
@@ -371,7 +370,7 @@ body:has(h1 + h2) iframe {
   transform: translateX(-50%);
 }
 
-/* ---------- Blocks and tables ---------- */
+/* Blocks and tables */
 blockquote {
   margin: 1.6rem 0;
   padding: 0.9rem 1.2rem;
@@ -429,7 +428,7 @@ dd {
   color: var(--surface);
 }
 
-/* ---------- Responsive ---------- */
+/* Responsive */
 @media (max-width: 620px) {
   body {
     padding-top: 2.75rem;
@@ -438,7 +437,7 @@ dd {
   }
 
   body:not(:has(h1 + h2)) h1 {
-    font-size: clamp(2.6rem, 12vw, 3.2rem);
+    font-size: clamp(2rem, 9vw, 2.6rem);
   }
 
   body:not(:has(h1 + h2)) h3 { margin-top: 2.35rem; }
@@ -456,7 +455,7 @@ dd {
   body:not(:has(h1 + h2)) h3 + p { grid-template-columns: 1fr; }
 }
 
-/* ---------- Print ---------- */
+/* Print */
 @media print {
   :root {
     --bg: #ffffff;

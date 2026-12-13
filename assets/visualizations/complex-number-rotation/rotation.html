@@ -56,6 +56,10 @@
   }
   .readout-line b { color: var(--ink); font-weight: 600; white-space: nowrap; }
   .note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .legend span { display: inline; }
+  .legend .swatch { margin-right: 5px; vertical-align: -1px; }
+  .legend .math { font-family: var(--serif); font-style: italic; }
+  .legend sup { font-size: 0.68em; vertical-align: super; line-height: 0; }
   .plane-grid { stroke: var(--border); stroke-width: 1; }
   .plane-axis { stroke: var(--border-strong); stroke-width: 1.2; }
   .unit-circle { fill: none; stroke: var(--border-strong); stroke-width: 1.3; stroke-dasharray: 4 5; }
@@ -82,8 +86,8 @@
       <p class="eyebrow">Complex numbers</p>
       <h1>Rotation in the complex plane</h1>
       <div class="legend" aria-hidden="true">
-        <span><i class="swatch f"></i> position e<sup>it</sup></span>
-        <span><i class="swatch g"></i> velocity i e<sup>it</sup></span>
+        <span><i class="swatch f"></i> position <span class="math">e<sup>it</sup></span></span>
+        <span><i class="swatch g"></i> velocity <span class="math">i e<sup>it</sup></span></span>
       </div>
     </div>
   </header>
@@ -97,8 +101,6 @@
       <div class="readout-line"><span>position</span><b id="posValue">1.00 + 0.00i</b></div>
       <div class="readout-line"><span>velocity</span><b id="velValue">0.00 + 1.00i</b></div>
       <hr class="rule">
-      <div class="eq small">d/dt e<sup>it</sup> = i e<sup>it</sup></div>
-      <p class="note">The velocity vector is the position vector rotated by 90&deg;. It is always tangent to the unit circle.</p>
     </section>
 
     <section class="plane" aria-label="Unit circle in the complex plane">
@@ -136,7 +138,6 @@
     <label class="slider-label" for="tSlider">t</label>
     <input id="tSlider" type="range" min="0" max="6.2832" step="0.01" value="0" aria-label="Angle t in radians">
     <button id="reset" type="button">Reset</button>
-    <p class="hint">At t = 0, e<sup>i0</sup> = 1 and the velocity points straight up.</p>
   </footer>
 </main>
 

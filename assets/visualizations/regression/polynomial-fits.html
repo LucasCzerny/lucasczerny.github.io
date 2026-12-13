@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polynomial fits</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  :root { --fit: #c0392b; }
+  @media (prefers-color-scheme: dark) { :root { --fit: #e06b5f; } }
+  .fits {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 8px;
+  }
+  .fit-panel {
+    display: flex;
+    min-height: 0;
+    padding: 2px 4px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .fit-panel svg { width: 100%; height: 100%; }
+  .truth-line { fill: none; stroke: var(--accent-3); stroke-width: 2; }
+  .fit-line { fill: none; stroke: var(--fit); stroke-width: 2; }
+  .observation { fill: var(--bg); stroke: var(--accent); stroke-width: 1.7; }
+  .fit-label { fill: var(--ink); font-family: var(--mono); font-size: 10px; }
+  .axis-box { fill: none; stroke: var(--ink-soft); stroke-width: 1; }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Regression</p>
+      <h1>Polynomial fits</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> observations</span>
+        <span><i class="swatch c3"></i> sin(2&pi;x)</span>
+        <span><i class="swatch red"></i> fitted model</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="fits">
+    <section class="fit-panel"><svg id="fit0" viewBox="0 0 320 250" data-m="0"></svg></section>
+    <section class="fit-panel"><svg id="fit1" viewBox="0 0 320 250" data-m="1"></svg></section>
+    <section class="fit-panel"><svg id="fit3" viewBox="0 0 320 250" data-m="3"></svg></section>
+    <section class="fit-panel"><svg id="fit9" viewBox="0 0 320 250" data-m="9"></svg></section>
+  </div>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+  var xs = [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.68, 0.78, 0.88, 0.98];
+  var ts = [0.35, 0.80, 1.00, 0.95, 0.15, 0.20, -0.45, -0.55, -0.20, 0.20];
+
+  function solve(A, b) {
+    var n = b.length;
+    var M = [];
+    for (var i = 0; i < n; i += 1) {
+      M.push(A[i].slice());
+      M[i].push(b[i]);
+    }
+    for (var col = 0; col < n; col += 1) {
+      var pivot = col;
+      for (var r = col + 1; r < n; r += 1) {
+        if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
+      }
+      if (Math.abs(M[pivot][col]) < 1e-12) return null;
+      var tmp = M[col]; M[col] = M[pivot]; M[pivot] = tmp;
+      for (var r2 = col + 1; r2 < n; r2 += 1) {
+        var factor = M[r2][col] / M[col][col];
+        for (var c = col; c <= n; c += 1) M[r2][c] -= factor * M[col][c];
+      }
+    }
+    var out = new Array(n).fill(0);
+    for (var i2 = n - 1; i2 >= 0; i2 -= 1) {
+      var sum = M[i2][n];
+      for (var j = i2 + 1; j < n; j += 1) sum -= M[i2][j] * out[j];
+      out[i2] = sum / M[i2][i2];
+    }
+    return out;
+  }
+
+  function fit(M) {
+    var n = M + 1;
+    if (M === 9) {
+      var A = [];
+      var b = [];
+      for (var i = 0; i < xs.length; i += 1) {
+        var row = [];
+        for (var j = 0; j < n; j += 1) row.push(Math.pow(xs[i], j));
+        A.push(row);
+        b.push(ts[i]);
+      }
+      return solve(A, b);
+    }
+    var normal = [];
+    var rhs = [];
+    for (var a = 0; a < n; a += 1) {
+      normal.push(new Array(n).fill(0));
+      rhs.push(0);
+    }
+    for (var k = 0; k < xs.length; k += 1) {
+      for (var p = 0; p < n; p += 1) {
+        rhs[p] += Math.pow(xs[k], p) * ts[k];
+        for (var q = 0; q < n; q += 1) normal[p][q] += Math.pow(xs[k], p + q);
+      }
+    }
+    return solve(normal, rhs);
+  }
+
+  function evalPoly(coeffs, x) {
+    var value = 0;
+    for (var i = coeffs.length - 1; i >= 0; i -= 1) value = value * x + coeffs[i];
+    return value;
+  }
+
+  document.querySelectorAll('.fit-panel svg').forEach(function (svg) {
+    var M = parseInt(svg.getAttribute('data-m'), 10);
+    var plot = V.makePlot({ w: 320, h: 250, l: 35, r: 12, t: 16, b: 38, xMin: 0, xMax: 1, yMin: -1.5, yMax: 1.5 });
+    var grid = V.svgEl('g', {});
+    var axes = V.svgEl('g', {});
+    var clipId = 'clip' + M;
+    var defs = V.svgEl('defs', {});
+    var clip = V.svgEl('clipPath', { id: clipId });
+    clip.appendChild(V.svgEl('rect', { x: 35, y: 16, width: 273, height: 196 }));
+    defs.appendChild(clip);
+    svg.appendChild(defs);
+    svg.appendChild(grid);
+    svg.appendChild(axes);
+    V.buildAxes(plot, grid, axes, [0, 0.5, 1], [-1, 0, 1], { xAxisAtBottom: true });
+
+    var clipG = V.svgEl('g', { 'clip-path': 'url(#' + clipId + ')' });
+    svg.appendChild(clipG);
+
+    var truth = [];
+    for (var x = 0; x <= 1.0001; x += 0.005) truth.push([plot.x(x), plot.y(Math.sin(2 * Math.PI * x))]);
+    clipG.appendChild(V.svgEl('path', { d: V.pathFromPoints(truth) }, 'truth-line'));
+
+    var coeffs = fit(M);
+    if (coeffs) {
+      var fitPts = [];
+      for (var x2 = 0; x2 <= 1.0001; x2 += 0.003) fitPts.push([plot.x(x2), plot.y(evalPoly(coeffs, x2))]);
+      clipG.appendChild(V.svgEl('path', { d: V.pathFromPoints(fitPts) }, 'fit-line'));
+    }
+
+    for (var i = 0; i < xs.length; i += 1) {
+      clipG.appendChild(V.svgEl('circle', { cx: plot.x(xs[i]), cy: plot.y(ts[i]), r: 3.2 }, 'observation'));
+    }
+    svg.appendChild(V.svgEl('rect', { x: 35, y: 16, width: 273, height: 196 }, 'axis-box'));
+
+    var label = V.svgEl('text', { x: 300, y: 30, 'text-anchor': 'end' }, 'fit-label');
+    label.textContent = 'M = ' + M;
+    svg.appendChild(label);
+
+    var xTitle = V.svgEl('text', { x: 300, y: 240, 'text-anchor': 'end' }, 'axis-label');
+    xTitle.textContent = 'x';
+    svg.appendChild(xTitle);
+    var yTitle = V.svgEl('text', { x: 24, y: 26, 'text-anchor': 'end' }, 'axis-label');
+    yTitle.textContent = 't';
+    svg.appendChild(yTitle);
+  });
+</script>
+</body>
+</html>

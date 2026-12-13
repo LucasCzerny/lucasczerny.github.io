@@ -2,7 +2,7 @@ from pathlib import Path
 import re
 
 SOURCE_DIR = Path("terms")
-OUTPUT_FILE = Path("glossary.typ")
+OUTPUT_FILE = Path("notes.typ")
 
 
 def pascal_case(text: str) -> str:
@@ -35,12 +35,12 @@ for category_dir in sorted(SOURCE_DIR.iterdir()):
         index_lines.append(f'#link("{html_path}")[{title}]')
         blocks.append(
             f'#document("{html_path}", title: [{title}])['
-            f'\n\t#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Glossary]]'
+            f'\n\t#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Notes]]'
             f'\n\t#title()\n\t#include "{include_path}"\n\t#include "style.typ"\n]'
         )
 
 index_document = (
-    '#document("index.html", title: [Glossary])[\n'
+    '#document("index.html", title: [Visual Computing Notes])[\n'
     '\t#title()\n\t#include "style.typ"\n'
     + "\n".join(f"\t{line}" for line in index_lines)
     + "\n]"

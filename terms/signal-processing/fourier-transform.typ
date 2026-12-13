@@ -26,11 +26,11 @@ This operation can be written mathematically by using the formula $e^(i t)$ for 
 Then, we will also add the frequency $f$, which controls the winding speed. If $f = 1/10$, then we will do $1$ full rotation in 10 seconds.
 Also, the convention is to rotate clockwise, so we will need to invert the exponent.
 
-$ e^(-2 pi i f t) $
+$ e^(-2 pi i f t) . $
 
 Now, given the input signal $g(t)$, the wound-up function with winding frequency $f$ is simply:
 
-$ g(t) * e^(-2 pi i f t) $
+$ g(t) * e^(-2 pi i f t) . $
 
 But how do you calculate the center of mass? If you take a certain number of samples of $g(t)$ and observe where they end up on the wound-up graph, you can approximate the center of mass:
 
@@ -42,15 +42,15 @@ But how do you calculate the center of mass? If you take a certain number of sam
 
 This yields:
 
-$ 1/N * sum_k=1^N g(t_k) * e^(-2 pi i f t_k) $
+$ 1/N * sum_k=1^N g(t_k) * e^(-2 pi i f t_k) . $
 
 Even better: let $N -> inf$:
 
-$ accent(g, hat) (f) = 1 / (t_2 - t_1) integral_(t_1)^(t_2) g(t_k) * e^(-2 pi i f t_k) $
+$ accent(g, hat) (f) = 1 / (t_2 - t_1) integral_(t_1)^(t_2) g(t_k) * e^(-2 pi i f t_k) . $
 
 Now, here's how this "almost fourier transform" differs from the real one: in practice, $1 / t_2 - t_1$ is omitted. So if our original signal spanned $4$ seconds ($t_1 = 0, t_2 = 4$), then the center of mass vector would be scaled by a factor of $4$.
 
-$ accent(g, hat) (f) = integral_(t_1)^(t_2) g(t_k) * e^(-2 pi i f t_k) $
+$ accent(g, hat) (f) = integral_(t_1)^(t_2) g(t_k) * e^(-2 pi i f t_k) . $
 
 Note: often, $t_1 = -inf and t_2 = inf$
 

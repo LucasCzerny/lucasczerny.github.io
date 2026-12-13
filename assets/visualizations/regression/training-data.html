@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training data</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .chart-panel {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 4px 8px 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .chart-panel svg { flex: 1 1 auto; width: 100%; min-height: 0; }
+  .truth-line { fill: none; stroke: var(--accent-3); stroke-width: 2.4; }
+  .observation { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+  .axis-box { fill: none; stroke: var(--ink-soft); stroke-width: 1; }
+</style>
+</head>
+<body>
+<main class="viz">
+  <header class="head">
+    <div class="title-block">
+      <p class="eyebrow">Regression</p>
+      <h1>Training data</h1>
+      <div class="legend" aria-hidden="true">
+        <span><i class="swatch f"></i> observations</span>
+        <span><i class="swatch c3"></i> sin(2&pi;x)</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="chart-panel" aria-label="Training observations around a sine curve">
+    <svg id="plot" viewBox="0 0 700 400" role="img" aria-labelledby="plotTitle plotDesc">
+      <title id="plotTitle">Training data and the underlying sine curve</title>
+      <desc id="plotDesc">Ten noisy observations of sin(2 pi x), shown as blue circles. The green curve is the true function.</desc>
+      <defs><clipPath id="clip"><rect x="60" y="20" width="616" height="330"></rect></clipPath></defs>
+      <g id="grid"></g>
+      <g clip-path="url(#clip)">
+        <path id="truth" class="truth-line"></path>
+        <g id="points"></g>
+      </g>
+      <g id="axes"></g>
+      <rect x="60" y="20" width="616" height="330" class="axis-box"></rect>
+    </svg>
+  </section>
+</main>
+
+<script src="../shared/viz.js"></script>
+<script>
+  var V = window.Viz;
+  var xs = [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.68, 0.78, 0.88, 0.98];
+  var ts = [0.35, 0.80, 1.00, 0.95, 0.15, 0.20, -0.45, -0.55, -0.20, 0.20];
+
+  var plot = V.makePlot({ w: 700, h: 400, l: 60, r: 24, t: 20, b: 50, xMin: 0, xMax: 1, yMin: -1.5, yMax: 1.5 });
+  V.buildAxes(plot, document.getElementById('grid'), document.getElementById('axes'), [0, 0.5, 1], [-1, 0, 1], { xAxisAtBottom: true });
+
+  var truth = [];
+  for (var x = 0; x <= 1.0001; x += 0.005) {
+    truth.push([plot.x(x), plot.y(Math.sin(2 * Math.PI * x))]);
+  }
+  document.getElementById('truth').setAttribute('d', V.pathFromPoints(truth));
+
+  var points = document.getElementById('points');
+  for (var i = 0; i < xs.length; i += 1) {
+    points.appendChild(V.svgEl('circle', {
+      cx: plot.x(xs[i]), cy: plot.y(ts[i]), r: 4.5
+    }, 'observation'));
+  }
+
+  var xTitle = V.svgEl('text', { x: 676, y: 368, 'text-anchor': 'end' }, 'axis-label');
+  xTitle.textContent = 'x';
+  document.getElementById('axes').appendChild(xTitle);
+  var yTitle = V.svgEl('text', { x: 44, y: 36, 'text-anchor': 'end' }, 'axis-label');
+  yTitle.textContent = 't';
+  document.getElementById('axes').appendChild(yTitle);
+</script>
+</body>
+</html>

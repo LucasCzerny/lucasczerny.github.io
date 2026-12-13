@@ -12,7 +12,7 @@ To get rid of them, you need to multiply the frequency space with a box filter (
     style: "width: 100%; height: 720px; border: 1px solid #ddd; border-radius: 8px;",
 ))
 
-In practice, a gaussian is used in space instead of a sinc.
+In practice, a Gaussian is used in space instead of a sinc.
 
 If the frequency band of the signal is small enough, then the signal can be reconstructed precisely. Applying the box filter in the last step produces the same function in frequency space that we had at the beginning, and the frequency spectrum of the signal is unique.
 
@@ -20,4 +20,4 @@ However, aliasing occurs when:
 - the comb filter is spaced too far apart -> the combs in frequency space get closer -> the replicas overlap
 - the frequency spectrum of the signal is very wide -> the replicas may overlap even with a higher sampling frequency
 
-In a video game, aliasing can occur when a high-resolution texture is far away and is only sampled a couple of times. In that case, you can either increase the sampling frequency (see #link("")[texture filtering], #link("")[anti-aliasing]) or decrese the texture resolution when the tree is far away (see #link("")[mip-mapping]).
+In a video game, aliasing can occur when a high-resolution texture is far away and is only sampled a couple of times. In that case, you can either increase the sampling frequency (see #link("#")[texture filtering], #link("#")[anti-aliasing]) or decrese the texture resolution when the tree is far away (see #link("#")[mip-mapping]).

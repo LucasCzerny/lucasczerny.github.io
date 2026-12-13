@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polynomial training data</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .figure {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 4px 8px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .figure canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <div class="figure">
+    <canvas id="plot" width="900" height="420" role="img" aria-label="A noisy polynomial data set with a fitted curve."></canvas>
+  </div>
+</main>
+<script src="../shared/viz.js"></script>
+<script>
+  var canvas = document.getElementById('plot');
+  var ctx = canvas.getContext('2d');
+  var css = getComputedStyle(document.documentElement);
+  function token(name, fallback) {
+    return (css.getPropertyValue(name) || fallback).trim() || fallback;
+  }
+  var ink = token('--ink', '#1d2025');
+  var muted = token('--muted', '#6c717a');
+  var border = token('--border', '#e6e1d7');
+  var surface = token('--surface', '#ffffff');
+  var accent = token('--accent', '#2d5f8a');
+
+  var fit = new URLSearchParams(window.location.search).get('fit') || 'linear';
+  var X = [0.04, 0.10, 0.17, 0.24, 0.30, 0.37, 0.44, 0.50, 0.57, 0.64, 0.71, 0.78, 0.85, 0.92, 0.98];
+  var T = [0.32, 0.52, 0.68, 0.63, 0.59, 0.47, 0.32, 0.13, -0.08, -0.26, -0.40, -0.44, -0.40, -0.30, 0.02];
+
+  var LEFT = 70;
+  var RIGHT = 850;
+  var TOP = 38;
+  var BOTTOM = 350;
+  var XMIN = -0.05;
+  var XMAX = 1.05;
+  var YMIN = -0.7;
+  var YMAX = 1.2;
+
+  function sx(x) { return LEFT + ((x - XMIN) / (XMAX - XMIN)) * (RIGHT - LEFT); }
+  function sy(y) { return BOTTOM - ((y - YMIN) / (YMAX - YMIN)) * (BOTTOM - TOP); }
+
+  function solve(A, b) {
+    var n = b.length;
+    var m = [];
+    for (var i = 0; i < n; i += 1) {
+      m.push(A[i].slice());
+      m[i].push(b[i]);
+    }
+    for (var col = 0; col < n; col += 1) {
+      var pivot = col;
+      for (var r = col + 1; r < n; r += 1) {
+        if (Math.abs(m[r][col]) > Math.abs(m[pivot][col])) pivot = r;
+      }
+      var tmp = m[col];
+      m[col] = m[pivot];
+      m[pivot] = tmp;
+      var pv = m[col][col] || 1e-12;
+      for (var j = 0; j < n + 1; j += 1) m[col][j] /= pv;
+      for (var r2 = 0; r2 < n; r2 += 1) {
+        if (r2 === col) continue;
+        var f = m[r2][col];
+        for (var j2 = 0; j2 < n + 1; j2 += 1) m[r2][j2] -= f * m[col][j2];
+      }
+    }
+    return m.map(function (row) { return row[n]; });
+  }
+
+  function linearFit() {
+    var n = X.length;
+    var sxv = 0;
+    var syv = 0;
+    var sxx = 0;
+    var sxy = 0;
+    for (var i = 0; i < n; i += 1) {
+      sxv += X[i];
+      syv += T[i];
+      sxx += X[i] * X[i];
+      sxy += X[i] * T[i];
+    }
+    var slope = (n * sxy - sxv * syv) / (n * sxx - sxv * sxv);
+    var intercept = (syv - slope * sxv) / n;
+    return { slope: slope, intercept: intercept };
+  }
+
+  function cubicFit() {
+    var A = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    var b = [0, 0, 0, 0];
+    for (var i = 0; i < X.length; i += 1) {
+      for (var r = 0; r < 4; r += 1) {
+        b[r] += T[i] * Math.pow(X[i], r);
+        for (var c = 0; c < 4; c += 1) A[r][c] += Math.pow(X[i], r + c);
+      }
+    }
+    var coef = solve(A, b);
+    return function (x) {
+      return coef[0] + coef[1] * x + coef[2] * x * x + coef[3] * x * x * x;
+    };
+  }
+
+  function drawGrid() {
+    ctx.save();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1;
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (x) {
+      ctx.beginPath();
+      ctx.moveTo(sx(x), TOP);
+      ctx.lineTo(sx(x), BOTTOM);
+      ctx.stroke();
+    });
+    [-0.5, 0, 0.5, 1].forEach(function (y) {
+      ctx.beginPath();
+      ctx.moveTo(LEFT, sy(y));
+      ctx.lineTo(RIGHT, sy(y));
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function drawAxes() {
+    ctx.save();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(LEFT, TOP, RIGHT - LEFT, BOTTOM - TOP);
+    ctx.fillStyle = muted;
+    ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (x) {
+      ctx.fillText(String(x), sx(x), BOTTOM + 7);
+    });
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    [-0.5, 0, 0.5, 1].forEach(function (y) {
+      ctx.fillText(String(y).replace('-', '\u2212'), LEFT - 7, sy(y));
+    });
+    ctx.fillStyle = ink;
+    ctx.font = 'italic 16px "Iowan Old Style", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('x', RIGHT + 17, BOTTOM + 16);
+    ctx.fillText('t', LEFT - 20, TOP - 8);
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, 900, 420);
+    drawGrid();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(LEFT, TOP, RIGHT - LEFT, BOTTOM - TOP);
+    ctx.clip();
+
+    ctx.strokeStyle = '#df3b32';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (fit === 'cubic') {
+      var curve = cubicFit();
+      for (var i = 0; i <= 400; i += 1) {
+        var x = i / 400;
+        if (i === 0) ctx.moveTo(sx(x), sy(curve(x)));
+        else ctx.lineTo(sx(x), sy(curve(x)));
+      }
+    } else {
+      var line = linearFit();
+      ctx.moveTo(sx(0), sy(line.intercept));
+      ctx.lineTo(sx(1), sy(line.intercept + line.slope));
+    }
+    ctx.stroke();
+
+    for (var p = 0; p < X.length; p += 1) {
+      ctx.beginPath();
+      ctx.arc(sx(X[p]), sy(T[p]), 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawAxes();
+
+    ctx.save();
+    if (fit !== 'cubic') {
+      ctx.fillStyle = '#df3b32';
+      ctx.font = '12px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('linear fit', LEFT + 12, TOP + 12);
+    }
+    ctx.restore();
+  }
+
+  draw();
+</script>
+</body>
+</html>

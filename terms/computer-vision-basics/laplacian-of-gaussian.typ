@@ -2,7 +2,7 @@
 
 Laplacian filters are derivative filters: when an image is convolved with such a filter, the values at each pixel position correspond to the second derivative at that point:
 
-$ L(x,y)=nabla^2 f(x,y)=frac(∂^2 f, ∂ x^2)+frac(∂^2 f, ∂ y^2) $
+$ L(x,y)=nabla^2 f(x,y)=frac(∂^2 f, ∂ x^2)+frac(∂^2 f, ∂ y^2) . $
 
 It can be approximated using a filter like:
 
