@@ -248,6 +248,16 @@ Fragment_Data vertex_main(Vertex_Data input) {
     return output;
 }
 
+float rect_distance_from_edge(float2 half_size, float2 local_pos, float corner_radius) {
+    float2 circle_center = half_size - corner_radius;
+
+    float2 center_to_pos = local_pos - circle_center;
+    float distance = length(max(center_to_pos, 0.0)) + min(max(center_to_pos.x, center_to_pos.y), 0.0);
+    float distance_from_edge = distance - corner_radius;
+
+    return distance_from_edge;
+}
+
 [shader("pixel")]
 float4 fragment_main(Fragment_Data input) : SV_Target0 {
     const int LEFT = 0;
@@ -267,11 +277,12 @@ float4 fragment_main(Fragment_Data input) : SV_Target0 {
 
     float2 local_pos = abs(input.local_pos);
     float corner_radius = input.corner_radius[quadrant];
-    float2 circle_center = input.half_size - corner_radius;
 
-    float2 center_to_pos = local_pos - circle_center;
-    float distance = length(max(center_to_pos, 0.0)) + min(max(center_to_pos.x, center_to_pos.y), 0.0);
-    float distance_from_border = distance - corner_radius;
+    float distance_from_edge = rect_distance_from_edge(
+        input.half_size,
+        local_pos,
+        corner_radius,
+    );
 
     float border_x = lerp(
         input.border_width[LEFT],
@@ -285,22 +296,17 @@ float4 fragment_main(Fragment_Data input) : SV_Target0 {
     );
     float2 border_width = float2(border_x, border_y);
 
-    float2 inner_half_size = max(input.half_size - border_width, 0.0);
+    float distance_from_border = rect_distance_from_edge(
+        max(input.half_size - border_width, 0.0),
+        local_pos,
+        max(corner_radius - max(border_x, border_y), 0.0),
+    );
 
-    float inner_corner_radius = max(corner_radius - max(border_x, border_y), 0.0);
-    float2 inner_circle_center = inner_half_size - inner_corner_radius;
+    float edge_factor = 1.0 - smoothstep(-SMOOTHNESS, SMOOTHNESS, distance_from_edge);
+    float inner_rect_factor = 1.0 - smoothstep(-SMOOTHNESS, SMOOTHNESS, distance_from_border);
+    float border_factor = max(edge_factor - inner_rect_factor, 0.0);
 
-    float2 inner_center_to_pos = local_pos - inner_circle_center;
-    float inner_distance = length(max(inner_center_to_pos, 0.0)) + min(max(inner_center_to_pos.x, inner_center_to_pos.y), 0.0);
-    float inner_distance_from_border = inner_distance - inner_corner_radius;
-
-    float outer_coverage = 1.0 - smoothstep(-SMOOTHNESS, SMOOTHNESS, distance_from_border);
-    float inner_coverage = 1.0 - smoothstep(-SMOOTHNESS, SMOOTHNESS, inner_distance_from_border);
-    float border_coverage = max(outer_coverage - inner_coverage, 0.0);
-
-    float4 fill_color = ui_images[input.image_index].Sample(input.uv) * input.color;
-    float4 color = fill_color * inner_coverage + input.border_color * border_coverage;
-
-    return color;
-}
+    float4 color = ui_images[input.image_index].Sample(input.uv) * input.color;
+    return color * edge_factor + input.border_color * border_factor;
+}}
 ```
