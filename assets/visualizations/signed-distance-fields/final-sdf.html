@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signed distance field</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .figure {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 4px 8px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .figure canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .overlay-readout {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    margin: 0;
+    pointer-events: none;
+  }
+  .overlay-controls {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 12px;
+  }
+  .overlay-controls input[type="range"] {
+    flex: 0 1 180px;
+    min-width: 130px;
+  }
+  .aliased {
+    color: var(--intensity);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <div class="figure">
+    <canvas id="plot" width="896" height="520" role="img" aria-label="A rounded rectangle. Drag a point to read its region and signed distance. Use the smoothness slider from 0 to 3 to compare aliased and progressively anti-aliased edges."></canvas>
+    <div class="readout overlay-readout">
+      <span>signed_distance <b id="distanceValue">0</b></span>
+      <span class="sep">&middot;</span>
+      <span id="regionValue">outside</span>
+    </div>
+    <footer class="controls overlay-controls">
+      <label class="slider-label" for="smoothness">smoothness</label>
+      <input id="smoothness" type="range" min="0" max="3" step="1" value="2" aria-label="Edge smoothness">
+      <output class="slider-label" id="smoothnessValue" for="smoothness">2</output>
+      <span class="aliased" id="aliasedLabel" style="display: none;">aliased</span>
+    </footer>
+  </div>
+</main>
+<script src="../shared/viz.js"></script>
+<script>
+  var canvas = document.getElementById('plot');
+  var ctx = canvas.getContext('2d');
+  var css = getComputedStyle(document.documentElement);
+  function token(name, fallback) {
+    return (css.getPropertyValue(name) || fallback).trim() || fallback;
+  }
+  var ink = token('--ink', '#1d2025');
+  var surface = token('--surface', '#ffffff');
+  var bg = token('--bg', '#fbfaf7');
+
+  var RECT = { x: 228, y: 130, w: 440, h: 260 };
+  var HALF = { x: RECT.w / 2, y: RECT.h / 2 };
+  var CENTER = { x: RECT.x + HALF.x, y: RECT.y + HALF.y };
+  var RADII = [58, 76, 64, 46]; // TL, TR, BR, BL
+  var SCALE = 4;
+  var FIELD_W = 896 / SCALE;
+  var FIELD_H = 520 / SCALE;
+  var requestedSmoothness = new URLSearchParams(window.location.search).get('smoothness');
+  var smoothness = requestedSmoothness === null ? 2 : clamp(Number(requestedSmoothness), 0, 3);
+
+  function parseColor(color) {
+    var hex = color.replace('#', '');
+    if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+  }
+  function mix(a, b, t) {
+    return [
+      Math.round(a[0] + (b[0] - a[0]) * t),
+      Math.round(a[1] + (b[1] - a[1]) * t),
+      Math.round(a[2] + (b[2] - a[2]) * t)
+    ];
+  }
+  function clamp(v, lo, hi) {
+    return Math.min(hi, Math.max(lo, v));
+  }
+
+  var insideRgb = mix(parseColor(surface), [255, 255, 255], 0.12);
+  var outsideRgb = parseColor(bg);
+
+  function cornerRadius(x, y) {
+    if (y >= 0) return x >= 0 ? RADII[1] : RADII[0];
+    return x >= 0 ? RADII[2] : RADII[3];
+  }
+
+  function signedDistance(x, y) {
+    var radius = cornerRadius(x, y);
+    var qx = Math.abs(x) - (HALF.x - radius);
+    var qy = Math.abs(y) - (HALF.y - radius);
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
+  }
+
+  var field = document.createElement('canvas');
+  field.width = FIELD_W;
+  field.height = FIELD_H;
+  var fctx = field.getContext('2d');
+
+  function renderField() {
+    var image = fctx.createImageData(FIELD_W, FIELD_H);
+    var aa = smoothness;
+    for (var py = 0; py < FIELD_H; py += 1) {
+      for (var px = 0; px < FIELD_W; px += 1) {
+        var highX = (px + 0.5) * SCALE;
+        var highY = (py + 0.5) * SCALE;
+        var d = signedDistance(highX - CENTER.x, CENTER.y - highY) / SCALE;
+        var outerCoverage;
+        if (aa === 0) {
+          outerCoverage = d < 0 ? 1 : 0;
+        } else {
+          outerCoverage = clamp(0.5 - d / aa, 0, 1);
+        }
+        var rgb = mix(outsideRgb, insideRgb, outerCoverage);
+        var i = (py * FIELD_W + px) * 4;
+        image.data[i] = rgb[0];
+        image.data[i + 1] = rgb[1];
+        image.data[i + 2] = rgb[2];
+        image.data[i + 3] = 255;
+      }
+    }
+    fctx.putImageData(image, 0, 0);
+  }
+
+  var point = { x: 640, y: 160 };
+  var dragging = false;
+
+  function regionFor(d) {
+    return d > 0 ? 'outside' : 'inside';
+  }
+
+  function updateReadout(d) {
+    var region = regionFor(d);
+    var color = region === 'outside' ? '#2ca02c' : '#df3b32';
+    document.getElementById('distanceValue').textContent = d.toFixed(0);
+    var regionEl = document.getElementById('regionValue');
+    regionEl.textContent = region;
+    regionEl.style.color = color;
+  }
+
+  function draw() {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(field, 0, 0, 896, 520);
+    ctx.imageSmoothingEnabled = true;
+
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.strokeStyle = surface;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    var d = signedDistance(point.x - CENTER.x, CENTER.y - point.y);
+    updateReadout(d);
+  }
+
+  function setPoint(event) {
+    var rect = canvas.getBoundingClientRect();
+    point.x = ((event.clientX - rect.left) / rect.width) * 896;
+    point.y = ((event.clientY - rect.top) / rect.height) * 520;
+    draw();
+  }
+
+  var smoothnessInput = document.getElementById('smoothness');
+  smoothnessInput.value = String(smoothness);
+  document.getElementById('smoothnessValue').textContent = String(smoothness);
+  document.getElementById('aliasedLabel').style.display = smoothness === 0 ? 'inline' : 'none';
+
+  smoothnessInput.addEventListener('input', function (event) {
+    smoothness = Number(event.target.value);
+    document.getElementById('smoothnessValue').textContent = String(smoothness);
+    document.getElementById('aliasedLabel').style.display = smoothness === 0 ? 'inline' : 'none';
+    renderField();
+    draw();
+  });
+
+  canvas.addEventListener('pointerdown', function (event) {
+    dragging = true;
+    canvas.setPointerCapture(event.pointerId);
+    setPoint(event);
+  });
+  canvas.addEventListener('pointermove', function (event) {
+    if (dragging) setPoint(event);
+  });
+  canvas.addEventListener('pointerup', function () {
+    dragging = false;
+  });
+  canvas.addEventListener('pointercancel', function () {
+    dragging = false;
+  });
+
+  renderField();
+  draw();
+</script>
+</body>
+</html>

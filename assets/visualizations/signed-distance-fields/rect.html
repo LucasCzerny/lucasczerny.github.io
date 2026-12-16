@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rectangle parameters</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .figure {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 4px 8px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .figure canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <div class="figure">
+    <canvas id="plot" width="896" height="520" role="img" aria-label="A rectangle annotated with its center, half size, and border width. A second version shows a point in the top-left quadrant connected to the center."></canvas>
+  </div>
+</main>
+<script src="../shared/viz.js"></script>
+<script>
+  var canvas = document.getElementById('plot');
+  var ctx = canvas.getContext('2d');
+  var css = getComputedStyle(document.documentElement);
+  function token(name, fallback) {
+    return (css.getPropertyValue(name) || fallback).trim() || fallback;
+  }
+  var ink = token('--ink', '#1d2025');
+  var muted = token('--muted', '#6c717a');
+  var surface = token('--surface', '#ffffff');
+  var accent = token('--accent', '#2d5f8a');
+
+  var quadrant = new URLSearchParams(window.location.search).get('quadrant');
+  var showCorners = new URLSearchParams(window.location.search).get('corners') === '1';
+  var showCenters = new URLSearchParams(window.location.search).get('centers') === '1';
+  var showVector = new URLSearchParams(window.location.search).get('vector') === '1';
+
+  var OUTER = { x: 228, y: 130, w: 440, h: 260 };
+  var BORDER = 16;
+  var INNER = {
+    x: OUTER.x + BORDER,
+    y: OUTER.y + BORDER,
+    w: OUTER.w - 2 * BORDER,
+    h: OUTER.h - 2 * BORDER
+  };
+  var CENTER = { x: OUTER.x + OUTER.w / 2, y: OUTER.y + OUTER.h / 2 };
+  var POINT = { x: OUTER.x + OUTER.w * 0.28, y: OUTER.y + OUTER.h * 0.28 };
+  var POINT_RIGHT = { x: OUTER.x + OUTER.w * 0.72, y: POINT.y };
+  var VECTOR_POINT = { x: OUTER.x + OUTER.w * 0.58, y: OUTER.y + OUTER.h * 0.34 };
+
+  var CORNERS = [
+    { x: OUTER.x, y: OUTER.y, r: 58, label: 'corner_radius[TOP_LEFT]', align: 'left', start: Math.PI, end: 1.5 * Math.PI },
+    { x: OUTER.x + OUTER.w, y: OUTER.y, r: 76, label: 'corner_radius[TOP_RIGHT]', align: 'right', start: 1.5 * Math.PI, end: 2 * Math.PI },
+    { x: OUTER.x, y: OUTER.y + OUTER.h, r: 46, label: 'corner_radius[BOTTOM_LEFT]', align: 'left', start: 0.5 * Math.PI, end: Math.PI },
+    { x: OUTER.x + OUTER.w, y: OUTER.y + OUTER.h, r: 64, label: 'corner_radius[BOTTOM_RIGHT]', align: 'right', start: 0, end: 0.5 * Math.PI }
+  ];
+
+  function arrow(x1, y1, x2, y2) {
+    ctx.save();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    var ang = Math.atan2(y2 - y1, x2 - x1);
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 8 * Math.cos(ang - Math.PI / 6), y2 - 8 * Math.sin(ang - Math.PI / 6));
+    ctx.lineTo(x2 - 8 * Math.cos(ang + Math.PI / 6), y2 - 8 * Math.sin(ang + Math.PI / 6));
+    ctx.closePath();
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function dashedArrow(x1, y1, x2, y2) {
+    ctx.save();
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    var ang = Math.atan2(y2 - y1, x2 - x1);
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 8 * Math.cos(ang - Math.PI / 6), y2 - 8 * Math.sin(ang - Math.PI / 6));
+    ctx.lineTo(x2 - 8 * Math.cos(ang + Math.PI / 6), y2 - 8 * Math.sin(ang + Math.PI / 6));
+    ctx.closePath();
+    ctx.fillStyle = muted;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function label(text, x, y, align, size) {
+    ctx.save();
+    ctx.fillStyle = ink;
+    ctx.font = 'italic ' + (size || 15) + 'px "Iowan Old Style", Georgia, serif';
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  function measure(x1, y1, x2, y2) {
+    arrow(x1, y1, x2, y2);
+    arrow(x2, y2, x1, y1);
+  }
+
+  function drawBase() {
+    if (showCorners || showCenters || showVector) {
+      // No border in the corner-radius discussion; use the rectangle edges.
+      ctx.fillStyle = surface;
+      ctx.fillRect(OUTER.x, OUTER.y, OUTER.w, OUTER.h);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(OUTER.x, OUTER.y, OUTER.w, OUTER.h);
+      return;
+    }
+
+    // Border band.
+    ctx.fillStyle = 'rgba(45, 95, 138, 0.20)';
+    ctx.fillRect(OUTER.x, OUTER.y, OUTER.w, OUTER.h);
+
+    // Interior.
+    ctx.fillStyle = surface;
+    ctx.fillRect(INNER.x, INNER.y, INNER.w, INNER.h);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(INNER.x, INNER.y, INNER.w, INNER.h);
+  }
+
+  function drawCenter(text) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(CENTER.x - 8, CENTER.y);
+    ctx.lineTo(CENTER.x + 8, CENTER.y);
+    ctx.moveTo(CENTER.x, CENTER.y - 8);
+    ctx.lineTo(CENTER.x, CENTER.y + 8);
+    ctx.stroke();
+    label(text || 'center', CENTER.x + 14, CENTER.y + 22);
+  }
+
+  function drawParameters() {
+    drawCenter();
+
+    // half_size.x
+    arrow(CENTER.x, CENTER.y, OUTER.x + OUTER.w, CENTER.y);
+    label('half_size.x', CENTER.x + (OUTER.w / 2) / 2, CENTER.y - 18, 'center');
+
+    // half_size.y
+    arrow(CENTER.x, CENTER.y, CENTER.x, OUTER.y);
+    label('half_size.y', CENTER.x - 14, OUTER.y + OUTER.h / 4, 'right');
+
+    // border_width: thickness of each side.
+    var bx = OUTER.x + OUTER.w - 90;
+
+    measure(bx, OUTER.y + BORDER, bx, OUTER.y);
+    label('border_width[TOP]', bx + 12, OUTER.y - 18);
+
+    measure(bx, OUTER.y + OUTER.h - BORDER, bx, OUTER.y + OUTER.h);
+    label('border_width[BOTTOM]', bx + 12, OUTER.y + OUTER.h + 18);
+
+    var ly = OUTER.y + OUTER.h - 70;
+    measure(OUTER.x + BORDER, ly, OUTER.x, ly);
+    label('border_width[LEFT]', OUTER.x - 12, ly, 'right');
+
+    var ry = OUTER.y + 70;
+    measure(OUTER.x + OUTER.w - BORDER, ry, OUTER.x + OUTER.w, ry);
+    label('border_width[RIGHT]', OUTER.x + OUTER.w + 12, ry);
+  }
+
+  function drawQuadrant() {
+    // Highlight the top-left quadrant.
+    ctx.fillStyle = 'rgba(45, 95, 138, 0.12)';
+    ctx.fillRect(INNER.x, INNER.y, CENTER.x - INNER.x, CENTER.y - INNER.y);
+
+    // Center axes.
+    ctx.save();
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(INNER.x, CENTER.y);
+    ctx.lineTo(INNER.x + INNER.w, CENTER.y);
+    ctx.moveTo(CENTER.x, INNER.y);
+    ctx.lineTo(CENTER.x, INNER.y + INNER.h);
+    ctx.stroke();
+    ctx.restore();
+
+    drawCenter('(0, 0)');
+
+    // Vector from center to the point.
+    arrow(CENTER.x, CENTER.y, POINT.x, POINT.y);
+    ctx.beginPath();
+    ctx.arc(POINT.x, POINT.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = accent;
+    ctx.fill();
+
+    label('pixel_pos', POINT.x + 12, POINT.y - 12);
+    label('top-left quadrant', INNER.x + 16, INNER.y + 18);
+  }
+
+  function drawReflected() {
+    // Highlight the top-right quadrant.
+    ctx.fillStyle = 'rgba(45, 95, 138, 0.12)';
+    ctx.fillRect(CENTER.x, INNER.y, INNER.x + INNER.w - CENTER.x, CENTER.y - INNER.y);
+
+    // Center axes.
+    ctx.save();
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(INNER.x, CENTER.y);
+    ctx.lineTo(INNER.x + INNER.w, CENTER.y);
+    ctx.moveTo(CENTER.x, INNER.y);
+    ctx.lineTo(CENTER.x, INNER.y + INNER.h);
+    ctx.stroke();
+    ctx.restore();
+
+    drawCenter();
+
+    // Original direction in the top-left quadrant.
+    dashedArrow(CENTER.x, CENTER.y, POINT.x, POINT.y);
+    ctx.beginPath();
+    ctx.arc(POINT.x, POINT.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = surface;
+    ctx.fill();
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    label('local_pos', POINT.x - 10, POINT.y - 12, 'right');
+
+    // Absolute value reflects it into the top-right quadrant.
+    arrow(CENTER.x, CENTER.y, POINT_RIGHT.x, POINT_RIGHT.y);
+    ctx.beginPath();
+    ctx.arc(POINT_RIGHT.x, POINT_RIGHT.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    label('abs(local_pos)', POINT_RIGHT.x - 12, POINT_RIGHT.y - 18, 'right');
+    label('top-right quadrant', INNER.x + INNER.w - 16, INNER.y + 18, 'right');
+  }
+
+  function drawCornerCircles() {
+    // Quadrant guide lines through the center.
+    ctx.save();
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(OUTER.x, CENTER.y);
+    ctx.lineTo(OUTER.x + OUTER.w, CENTER.y);
+    ctx.moveTo(CENTER.x, OUTER.y);
+    ctx.lineTo(CENTER.x, OUTER.y + OUTER.h);
+    ctx.stroke();
+    ctx.restore();
+
+    CORNERS.forEach(function (corner) {
+      var cx = corner.x + (corner.align === 'left' ? corner.r : -corner.r);
+      var cy = corner.y + (corner.y < CENTER.y ? corner.r : -corner.r);
+
+      // Imaginary full circle in blue dashes.
+      ctx.save();
+      ctx.strokeStyle = 'rgba(45, 95, 138, 0.65)';
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, corner.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // The quarter-circle that actually replaces this 90-degree corner.
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#df3b32';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, corner.r, corner.start, corner.end);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 9, cy);
+      ctx.lineTo(cx + 9, cy);
+      ctx.moveTo(cx, cy - 9);
+      ctx.lineTo(cx, cy + 9);
+      ctx.stroke();
+      ctx.restore();
+
+      var lx = corner.align === 'left' ? OUTER.x : OUTER.x + OUTER.w;
+      var ly = corner.y < CENTER.y ? OUTER.y - 28 : OUTER.y + OUTER.h + 28;
+      var cornerLabel = corner.label;
+      if (showCenters) {
+        cornerLabel = cornerLabel.replace('corner_radius', 'corner_center');
+      }
+      label(cornerLabel, lx, ly, corner.align, 13);
+    });
+  }
+
+  function drawTopRightVector() {
+    // Highlight the top-right quadrant.
+    ctx.fillStyle = 'rgba(45, 95, 138, 0.12)';
+    ctx.fillRect(CENTER.x, OUTER.y, OUTER.x + OUTER.w - CENTER.x, CENTER.y - OUTER.y);
+
+    // Center axes.
+    ctx.save();
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(OUTER.x, CENTER.y);
+    ctx.lineTo(OUTER.x + OUTER.w, CENTER.y);
+    ctx.moveTo(CENTER.x, OUTER.y);
+    ctx.lineTo(CENTER.x, OUTER.y + OUTER.h);
+    ctx.stroke();
+    ctx.restore();
+
+    var corner = CORNERS[1];
+    var cx = corner.x - corner.r;
+    var cy = corner.y + corner.r;
+
+    // Top-right corner circle and active quarter arc.
+    ctx.save();
+    ctx.strokeStyle = 'rgba(45, 95, 138, 0.65)';
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, corner.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#df3b32';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, corner.r, corner.start, corner.end);
+    ctx.stroke();
+    ctx.restore();
+
+    // Center of the corner circle.
+    ctx.save();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, cy);
+    ctx.lineTo(cx + 9, cy);
+    ctx.moveTo(cx, cy - 9);
+    ctx.lineTo(cx, cy + 9);
+    ctx.stroke();
+    ctx.restore();
+
+    // Point abs(local_pos) and the vector from the corner-circle center.
+    ctx.beginPath();
+    ctx.arc(VECTOR_POINT.x, VECTOR_POINT.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    arrow(cx, cy, VECTOR_POINT.x, VECTOR_POINT.y);
+  }
+
+  drawBase();
+  if (showVector) drawTopRightVector();
+  else if (showCorners || showCenters) drawCornerCircles();
+  else if (quadrant === '1') drawQuadrant();
+  else if (quadrant === '2') drawReflected();
+  else drawParameters();
+</script>
+</body>
+</html>

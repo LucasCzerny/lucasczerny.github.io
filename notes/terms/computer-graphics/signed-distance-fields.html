@@ -1,0 +1,703 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Signed Distance Fields</title><style>/* Alignment */
+mtable.right-align mtd,
+mtable mtd.right-align,
+mtable.left-align mtd.right-align,
+mtable.aligned mtd:nth-child(odd) {
+  justify-items: end;
+  text-align: right;
+}
+mtable.cases mtd,
+mtable.left-align mtd,
+mtable mtd.left-align,
+mtable.aligned mtd:nth-child(even),
+math:is(:not([display])) > mtable.multiline-equation mtd {
+  justify-items: start;
+  text-align: left;
+}
+mtable.cases mtd,
+mtable.aligned mtd,
+mtable mtd.flushed,
+mtable mtd.left-flush {
+  padding-left: 0;
+}
+mtable.cases mtd,
+mtable.aligned mtd,
+mtable mtd.flushed,
+mtable mtd.right-flush {
+  padding-right: 0;
+}
+
+/* Tables */
+mtable {
+  math-style: inherit;
+}
+mtd {
+  math-depth: auto-add;
+  math-style: compact;
+  math-shift: compact;
+}
+
+/* Equations */
+mtable.multiline-equation mtd {
+  math-depth: inherit;
+  math-style: inherit;
+  math-shift: inherit;
+  padding: 0;
+}
+math > mtable.multiline-equation mtr:not(:last-child) mtd {
+  padding-bottom: 0.5em;
+}
+
+/* Fractions */
+mfrac {
+  padding-inline: 0;
+  margin-inline: 0.1em;
+}
+
+/* Accents */
+mover[accent="true" i] > :first-child {
+  font-feature-settings: "dtls";
+}
+mover.dotted[accent="true" i] > :first-child {
+  font-feature-settings: "dtls" 0;
+}
+
+/* Other rules for scriptlevel, displaystyle and math-shift */
+munder > :nth-child(2),
+munderover > :nth-child(2) {
+  math-shift: compact
+}
+munder[accentunder="true" i] > :not(:first-child),
+mover[accent="true" i] > :not(:first-child) {
+  math-depth: inherit;
+  math-style: inherit;
+  math-shift: inherit;
+}</style></head><body><p class="backlink-row"><a href="../../index.html">← Notes</a></p><h1>Signed Distance Fields</h1><h2>Signed Distance Fields</h2><p>The following is an implementation of signed distance fields for rounded rectangles.</p><p>Here, the rectangles will use the following vertex data:</p><pre><code data-lang="slang">struct Vertex_Data {
+    float2 pos;
+    float2 uv;
+    float4 color;
+    uint image_index;
+    float4 corner_radius;
+    float4 border_width;
+    float2 half_size;
+    float2 center;
+}</code></pre><p>Using:</p><pre><code data-lang="slang">const int LEFT = 0;
+const int RIGHT = 1;
+const int TOP = 2;
+const int BOTTOM = 3;</code></pre><p><iframe src="../../../assets/visualizations/signed-distance-fields/rect.html" title="Rectangle parameters" style="width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;"></iframe></p><p>Note: The <code>corner_radius</code> field will be explained later.</p><p>All positions/sizes are in pixels.</p><p>In the vertex shader, we:</p><ul><li>Compute NDC coordinates</li><li>Shift the <code>local_pos</code> such that the center of the rect is <math><mrow><mo>(</mo><mrow><mn>0</mn><mo>,</mo><mn>0</mn></mrow><mo>)</mo></mrow></math> (still in pixels)</li><li>Pass data to our fragment shader</li></ul><pre><code data-lang="slang">[shader("vertex")]
+Fragment_Data vertex_main(Vertex_Data input) {
+    float2 ndc = (input.pos.xy / screen_size) * 2.0 - 1.0;
+
+    Fragment_Data output;
+    output.pos = float4(ndc, 0.0, 1.0);
+    output.local_pos = input.pos.xy - center;
+    output.uv = input.uv;
+    output.color = input.color;
+    output.image_index = input.image_index;
+    output.corner_radius = input.corner_radius;
+    output.border_width = input.border_width;
+    output.half_size = input.half_size;
+
+    return output;
+}</code></pre><p>Now, it’s very easy to figure out which quadrant we’re in:</p><p><iframe src="../../../assets/visualizations/signed-distance-fields/rect.html?quadrant=1" title="Rectangle quadrant vector" style="width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;"></iframe></p><p>Now that we know which quadrant we’re in, we will optimize our code by taking the absolute value of our direction vector. This will cause it to always be in the top right quadrant. If we didn’t do this, we would have four cases (top right, top left, bottom left, bottom right), but the calculations in those quadrants would be almost identical, except for some signs. It’s cleaner if we keep only one case. We still need to know which quadrant we’re <em>actually in</em> so that we can get the correct border radius and corner radius.</p><p>In the fragment shader:</p><pre><code data-lang="slang">float2 local_pos = abs(input.local_pos);</code></pre><p><iframe src="../../../assets/visualizations/signed-distance-fields/rect.html?quadrant=2" title="Reflected direction in the top-right quadrant" style="width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;"></iframe></p><p>The size of the top-right quadrant is <code>half_size</code>. Now, we should introduce <code>corner_radius</code>. Think about drawing a circle in each corner of the rectangle. The circle should touch the outer border of our rectangle. Here, the blue “band” is the border of the rectangle. If there is no border, it should just touch the edges of the rectangle. For now, while we talk about the <code>corner_radius</code>, we will assume there is no border around the rectangle, such that we just get a rounded rect without a border.</p><p>Obviously, if <code>corner_radius</code> is set, the corner should not be a 90 degree angle anymore. It will instead follow the circle segment, as shown in red:</p><p><iframe src="../../../assets/visualizations/signed-distance-fields/rect.html?corners=1" title="Corner radius circles in each quadrant" style="width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;"></iframe></p><p>With:</p><pre><code data-lang="slang">const int TOP_LEFT = 0;
+const int TOP_RIGHT = 1;
+const int BOTTOM_LEFT = 2;
+const int BOTTOM_RIGHT = 3;</code></pre><p>For the top right quadrant, we only care about the top right segment of the circle. For the bottom left quadrant, we only care about the bottom left segment of the circle. Etc.</p><p>Where is the center of the circle? It is simply at <code>half_size - corner_radius</code>. For example, if <code>local_pos</code> pointed to top left (as in the second visualization), we would calculate <code>corner_center[TOP_LEFT] = half_size - corner_radius[TOP_LEFT]</code>.</p><p><iframe src="../../../assets/visualizations/signed-distance-fields/rect.html?centers=1" title="Corner circle centers" style="width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;"></iframe></p><p>To simplify the formulas, the following notation will be used from now on:</p><ul><li><code>local_pos</code> is actually <code>abs(local_pos)</code> (so, in the code, there would be a line <code>float2 local_pos = abs(input.local_pos)</code>)</li><li><code>corner_center</code> is the center of the circle we will draw in the top right</li><li><code>corner_radius</code> is the associated radius</li></ul><p>This way, we can just focus on the top right quadrant.</p><p>Let’s now calculate the vector from the center of the circle to <code>local_pos</code>. In code, this is:</p><pre><code data-lang="slang">float2 center_to_pos = local_pos - circle_center;</code></pre><p><iframe src="../../../assets/visualizations/signed-distance-fields/rect.html?vector=1" title="Vector from abs(local_pos) to the top-right corner center" style="width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;"></iframe></p><p>Note that, if either the x or y component of that direction is negative, we are inside of the rectangle and can simply color the fragment. It gets interesting when both are <math><mo form="infix" lspace="0em">></mo><mn>0</mn></math>. This means our fragment is to the top-right compared to the center of the circle. But we still don’t know if we are inside of the circle or outside.</p><p>As we require both x and y of <code>center_pos</code> to be <math><mo form="infix" lspace="0em">></mo><mn>0</mn></math>, we can use the max function:</p><pre><code data-lang="slang">center_to_pos = max(center_to_pos, 0.0);</code></pre><p>We can use the length of that arrow to check if we are inside or outside:</p><p><iframe src="../../../assets/visualizations/signed-distance-fields/clamped-vector.html" title="Length of max(q, 0)" style="width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;"></iframe></p><p>By subtracing the corner radius from the length of the <code>center_to_pos</code> vector, we also know how far outside/inside we are. This is useful for antialiasing:</p><p><iframe src="../../../assets/visualizations/signed-distance-fields/final-sdf.html" title="Rounded rectangle smoothness" style="width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;"></iframe></p><p>Drawing a border is not too hard now. Basically just create an inner rectangle by subtracting the border_width from the <code>half_size</code> and also from the <code>corner_radius</code>. The rest of the calculations are the same:</p><pre><code data-lang="slang">float2 inner_half_size = max(input.half_size - border_width, 0.0);
+float inner_corner_radius = max(corner_radius - border_width, 0.0);
+float2 inner_circle_center = inner_half_size - inner_corner_radius;
+// etc ...</code></pre><p><iframe src="../../../assets/visualizations/signed-distance-fields/border.html" title="Border from an inner rectangle" style="width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;"></iframe></p><p>To be able to use antialising (smooth borders), we need to update our distance calculation. We already have the correct distance if we’re at least one component of <code>center_to_pos</code> is positive. But when both are negative, the arrow points “inside”, and we need to know how far inside it points. Thus, we’ll add the following term to the <code>distance</code>:</p><pre><code data-lang="slang">float distance = length(max(center_to_pos, 0.0)) + min(max(center_to_pos.x, center_to_pos.y), 0.0);</code></pre><p>The white arrow in the visualization below is <code>center_to_pos</code>:</p><p><iframe src="../../../assets/visualizations/signed-distance-fields/center-offset-term.html" title="Center offset term" style="width: 100%; height: 520px; border: 1px solid #ddd; border-radius: 8px;"></iframe></p><h3>Result</h3><img src="data:image/png;base64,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" width="1280" height="230" style="display: block; width: 100%"><h3>Full Shader</h3><pre><code data-lang="slang">struct Vertex_Data {
+    float2 pos;
+    float2 uv;
+    float4 color;
+    float4 border_color;
+    uint image_index;
+    float4 corner_radius;
+    float4 border_width;
+    float2 half_size;
+    float2 center;
+}
+
+struct Fragment_Data {
+    float4 pos : SV_Position;
+    float2 local_pos;
+    float2 uv;
+    float4 color;
+    float4 border_color;
+    uint image_index;
+    float4 corner_radius;
+    float4 border_width;
+    float2 half_size;
+};
+
+[vk::constant_id(0)]
+const uint NUM_IMAGES = 32;
+
+const static float SMOOTHNESS = 1.0;
+
+[[vk::binding(0, 0)]]
+Sampler2D ui_images[NUM_IMAGES];
+
+[[vk::push_constant]]
+float2 screen_size;
+
+[shader("vertex")]
+Fragment_Data vertex_main(Vertex_Data input) {
+    float2 ndc = (input.pos.xy / screen_size) * 2.0 - 1.0;
+
+    Fragment_Data output;
+    output.pos = float4(ndc, 0.0, 1.0);
+    output.local_pos = input.pos.xy - input.center;
+    output.uv = input.uv;
+    output.color = input.color;
+    output.border_color = input.border_color;
+    output.image_index = input.image_index;
+    output.corner_radius = input.corner_radius;
+    output.border_width = input.border_width;
+    output.half_size = input.half_size;
+
+    return output;
+}
+
+[shader("pixel")]
+float4 fragment_main(Fragment_Data input) : SV_Target0 {
+    const int LEFT = 0;
+    const int RIGHT = 1;
+    const int TOP = 2;
+    const int BOTTOM = 3;
+
+    // const int TOP_LEFT = 0b00;
+    // const int TOP_RIGHT = 0b01;
+    // const int BOTTOM_LEFT = 0b10;
+    // const int BOTTOM_RIGHT = 0b11;
+
+    // no if's to avoid warp divergence
+    int right = int(step(0.0, input.local_pos.x));
+    int bottom = int(step(0.0, input.local_pos.y));
+    int quadrant = right | bottom &lt;&lt; 1;
+
+    float2 local_pos = abs(input.local_pos);
+    float corner_radius = input.corner_radius[quadrant];
+    float2 circle_center = input.half_size - corner_radius;
+
+    float2 center_to_pos = local_pos - circle_center;
+    float distance = length(max(center_to_pos, 0.0)) + min(max(center_to_pos.x, center_to_pos.y), 0.0);
+    float distance_from_border = distance - corner_radius;
+
+    float border_x = lerp(
+        input.border_width[LEFT],
+        input.border_width[RIGHT],
+        float(right)
+    );
+    float border_y = lerp(
+        input.border_width[TOP],
+        input.border_width[BOTTOM],
+        float(bottom)
+    );
+    float2 border_width = float2(border_x, border_y);
+
+    float2 inner_half_size = max(input.half_size - border_width, 0.0);
+
+    float inner_corner_radius = max(corner_radius - max(border_x, border_y), 0.0);
+    float2 inner_circle_center = inner_half_size - inner_corner_radius;
+
+    float2 inner_center_to_pos = local_pos - inner_circle_center;
+    float inner_distance = length(max(inner_center_to_pos, 0.0)) + min(max(inner_center_to_pos.x, inner_center_to_pos.y), 0.0);
+    float inner_distance_from_border = inner_distance - inner_corner_radius;
+
+    float outer_coverage = 1.0 - smoothstep(-SMOOTHNESS, SMOOTHNESS, distance_from_border);
+    float inner_coverage = 1.0 - smoothstep(-SMOOTHNESS, SMOOTHNESS, inner_distance_from_border);
+    float border_coverage = max(outer_coverage - inner_coverage, 0.0);
+
+    float4 fill_color = ui_images[input.image_index].Sample(input.uv) * input.color;
+    float4 color = fill_color * inner_coverage + input.border_color * border_coverage;
+
+    return color;
+}</code></pre><style>
+/* Design tokens */
+:root {
+  color-scheme: light;
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --surface-soft: #f5f2eb;
+  --ink: #1d2025;
+  --ink-soft: #3f444c;
+  --muted: #6c717a;
+  --border: #e6e1d7;
+  --border-strong: #d3cdc0;
+  --accent: #2d5f8a;
+  --accent-strong: #1f4667;
+  --link-line: rgba(45, 95, 138, 0.32);
+  --code-bg: #f4f1ea;
+  --shadow-sm: 0 1px 2px rgba(29, 32, 37, 0.05);
+  --shadow-md: 0 16px 34px -18px rgba(29, 32, 37, 0.28);
+  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
+  --mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #15171b;
+    --surface: #1c1f25;
+    --surface-soft: #23262d;
+    --ink: #eceef2;
+    --ink-soft: #c9cdd5;
+    --muted: #99a0aa;
+    --border: #2d323b;
+    --border-strong: #3c424d;
+    --accent: #8db8e2;
+    --accent-strong: #b9d6f2;
+    --link-line: rgba(141, 184, 226, 0.36);
+    --code-bg: #20242b;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 18px 38px -20px rgba(0, 0, 0, 0.7);
+  }
+}
+
+/* Page canvas */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--bg);
+}
+
+body {
+  margin: 0 auto;
+  max-width: 44rem;
+  padding: clamp(2.5rem, 7vw, 5rem) clamp(1.25rem, 5vw, 2.5rem) 7rem;
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  line-height: 1.72;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* The index is the only page without the duplicated h1 + h2 title pair. */
+body:not(:has(h1 + h2)) {
+  max-width: 60rem;
+}
+
+/* Headings */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--serif);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  scroll-margin-top: 2rem;
+}
+
+h1 {
+  margin: 0 0 2rem;
+  font-size: clamp(2.7rem, 7vw, 3.9rem);
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  margin: 2.7rem 0 1rem;
+  font-size: clamp(2rem, 5vw, 2.7rem);
+}
+
+h3 {
+  margin: 2.5rem 0 0.9rem;
+  font-size: 1.45rem;
+}
+
+h4 {
+  margin: 2rem 0 0.7rem;
+  font-size: 1.16rem;
+}
+
+/* Index hero */
+body:not(:has(h1 + h2)) h1 {
+  margin: 0 0 1.4rem;
+  color: var(--accent);
+  font-size: clamp(2.3rem, 5vw, 3.2rem);
+}
+
+/* Index category headings */
+body:not(:has(h1 + h2)) h3 {
+  margin: 2.75rem 0 0;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--serif);
+  font-size: clamp(1.3rem, 2.4vw, 1.55rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-transform: none;
+  color: var(--ink);
+}
+
+/* Term page title */
+body:has(h1 + h2) > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+body:has(h1 + h2) h2:first-of-type {
+  margin: 0 0 2.4rem;
+  padding-bottom: 1.35rem;
+  border-bottom: 1px solid var(--border);
+  font-size: clamp(2.35rem, 6vw, 3.4rem);
+  letter-spacing: -0.025em;
+}
+
+/* Term page back link */
+.backlink-row {
+  margin: 0 0 1.75rem;
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.backlink-row a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--border-strong);
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.backlink-row a:hover {
+  color: var(--accent);
+  text-decoration-color: var(--link-line);
+}
+
+.backlink-row a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* Text */
+p {
+  margin: 0 0 1.2rem;
+  text-wrap: pretty;
+}
+
+strong, b {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+em, i { font-style: italic; }
+
+small {
+  font-size: 0.875em;
+  color: var(--muted);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 0.075em;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--link-line);
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+a:hover {
+  color: var(--accent-strong);
+  text-decoration-color: currentColor;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* Index cards */
+body:not(:has(h1 + h2)) h3 + p {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.65rem;
+  margin: 1.05rem 0 0;
+}
+
+body:not(:has(h1 + h2)) h3 + p a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-height: 3.35rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+body:not(:has(h1 + h2)) h3 + p a::after {
+  content: '→';
+  font-family: var(--sans);
+  font-weight: 400;
+  color: var(--accent);
+  opacity: 0.55;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+body:not(:has(h1 + h2)) h3 + p a:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  box-shadow: var(--shadow-md);
+  text-decoration: none;
+}
+
+body:not(:has(h1 + h2)) h3 + p a:hover::after {
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+/* Lists */
+ul, ol {
+  margin: 0 0 1.4rem;
+  padding-left: 1.35rem;
+}
+
+li {
+  margin: 0.35rem 0;
+  padding-left: 0.2rem;
+}
+
+li::marker { color: var(--accent); }
+li p { margin-bottom: 0.6rem; }
+
+/* Mathematics */
+@font-face {
+  font-family: 'MathBoldFallback';
+  src: local('Cambria Math'), local('CambriaMath');
+  unicode-range: U+1D400-1D7FF;
+}
+
+math {
+  font-size: 1.06em;
+  font-family: 'MathBoldFallback', 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', 'DejaVu Math TeX Gyre', serif;
+  font-synthesis: weight;
+}
+
+math[display='block'] {
+  margin: 1.55rem 0;
+  padding: 0.15rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* Code */
+code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  color: var(--ink-soft);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  padding: 0.1em 0.38em;
+}
+
+pre {
+  margin: 1.6rem 0;
+  padding: 1.1rem 1.25rem;
+  overflow-x: auto;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-sm);
+  line-height: 1.5;
+  tab-size: 4;
+}
+
+pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  white-space: pre;
+}
+
+pre::-webkit-scrollbar { height: 8px; }
+pre::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* Media */
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.8rem auto;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+iframe {
+  display: block;
+  width: 100%;
+  min-height: 26rem;
+  margin: 2.75rem 0;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.8rem !important;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Embedded visualizations get their own generous vertical breathing room. */
+p:has(> iframe) {
+  margin: clamp(2.75rem, 6vw, 4rem) 0;
+}
+
+p:has(> iframe) > iframe {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* Visualizations get a wider column than the prose. */
+body:has(h1 + h2) iframe {
+  --viz-width: min(calc(100vw - 3rem), 56rem);
+  width: var(--viz-width) !important;
+  max-width: none;
+  margin-left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Blocks and tables */
+blockquote {
+  margin: 1.6rem 0;
+  padding: 0.9rem 1.2rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 0.6rem 0.6rem 0;
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+
+blockquote p:last-child { margin-bottom: 0; }
+
+hr {
+  width: 40%;
+  height: 1px;
+  margin: 3rem auto;
+  border: 0;
+  background: var(--border-strong);
+}
+
+table {
+  width: 100%;
+  margin: 1.6rem 0;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+th, td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  background: var(--surface-soft);
+  font-weight: 650;
+}
+
+tbody tr:hover { background: var(--surface-soft); }
+
+dl { margin: 1.5rem 0; }
+
+dt {
+  margin-top: 1rem;
+  font-weight: 650;
+}
+
+dd {
+  margin: 0.25rem 0 0 1.25rem;
+  color: var(--ink-soft);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+/* Responsive */
+@media (max-width: 620px) {
+  body {
+    padding-top: 2.75rem;
+    font-size: 1rem;
+    line-height: 1.68;
+  }
+
+  body:not(:has(h1 + h2)) h1 {
+    font-size: clamp(2rem, 9vw, 2.6rem);
+  }
+
+  body:not(:has(h1 + h2)) h3 { margin-top: 2.35rem; }
+
+  body:has(h1 + h2) h2:first-of-type {
+    margin-bottom: 1.9rem;
+    font-size: clamp(2rem, 10vw, 2.6rem);
+  }
+
+  pre { padding: 0.95rem 1rem; }
+  img, iframe { border-radius: 0.65rem; }
+}
+
+@media (max-width: 520px) {
+  body:not(:has(h1 + h2)) h3 + p { grid-template-columns: 1fr; }
+}
+
+/* Print */
+@media print {
+  :root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-soft: #f5f5f5;
+    --ink: #000000;
+    --ink-soft: #222222;
+    --muted: #555555;
+    --border: #cccccc;
+    --border-strong: #aaaaaa;
+    --accent: #000000;
+    --accent-strong: #000000;
+    --link-line: #000000;
+    --code-bg: #f5f5f5;
+  }
+
+  html { background: none; }
+  body { max-width: none; padding: 0; }
+  .backlink-row { display: none; }
+  a { color: inherit; }
+  pre, img, iframe, blockquote { break-inside: avoid; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+</style></body></html>

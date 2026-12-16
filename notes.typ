@@ -3,6 +3,8 @@
 	#include "style.typ"
 	#heading(level: 2)[Algorithm Basics]
 	#link("terms/algorithm-basics/graph-degree.html")[Graph Degree]
+	#heading(level: 2)[Computer Graphics]
+	#link("terms/computer-graphics/signed-distance-fields.html")[Signed Distance Fields]
 	#heading(level: 2)[Computer Vision Basics]
 	#link("terms/computer-vision-basics/gaussian-pyramid.html")[Gaussian Pyramid]
 	#link("terms/computer-vision-basics/laplacian-of-gaussian.html")[Laplacian Of Gaussian]
@@ -47,6 +49,13 @@
 	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Notes]]
 	#title()
 	#include "terms/algorithm-basics/graph-degree.typ"
+	#include "style.typ"
+]
+
+#document("terms/computer-graphics/signed-distance-fields.html", title: [Signed Distance Fields])[
+	#html.elem("p", attrs: (class: "backlink-row"))[#link("../../index.html")[← Notes]]
+	#title()
+	#include "terms/computer-graphics/signed-distance-fields.typ"
 	#include "style.typ"
 ]
 

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Border from an inner rectangle</title>
+<link rel="stylesheet" href="../shared/viz.css">
+<style>
+  .figure {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 4px 8px;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .figure canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .overlay-controls {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 12px;
+  }
+  .overlay-controls input[type="range"] {
+    flex: 0 1 200px;
+    min-width: 130px;
+  }
+</style>
+</head>
+<body>
+<main class="viz">
+  <div class="figure">
+    <canvas id="plot" width="896" height="520" role="img" aria-label="A rounded rectangle with a blue border band. Drag the border width slider to see the inner rectangle shrink by that amount and its corner radii shrink by the same amount."></canvas>
+    <footer class="controls overlay-controls">
+      <label class="slider-label" for="borderWidth">border_width</label>
+      <input id="borderWidth" type="range" min="0" max="40" step="1" value="16" aria-label="Border width">
+      <output class="slider-label" id="borderWidthValue" for="borderWidth">16</output>
+    </footer>
+  </div>
+</main>
+<script src="../shared/viz.js"></script>
+<script>
+  var canvas = document.getElementById('plot');
+  var ctx = canvas.getContext('2d');
+  var css = getComputedStyle(document.documentElement);
+  function token(name, fallback) {
+    return (css.getPropertyValue(name) || fallback).trim() || fallback;
+  }
+  var surface = token('--surface', '#ffffff');
+  var bg = token('--bg', '#fbfaf7');
+  var accent = token('--accent', '#2d5f8a');
+
+  var RECT = { x: 228, y: 130, w: 440, h: 260 };
+  var RADII = [58, 76, 64, 46]; // TL, TR, BR, BL
+  var requestedBorderWidth = new URLSearchParams(window.location.search).get('border_width');
+  var borderWidth = requestedBorderWidth === null ? 16 : Math.min(40, Math.max(0, Number(requestedBorderWidth)));
+
+  function parseColor(color) {
+    var hex = color.replace('#', '');
+    if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+  }
+  function mix(a, b, t) {
+    return [
+      Math.round(a[0] + (b[0] - a[0]) * t),
+      Math.round(a[1] + (b[1] - a[1]) * t),
+      Math.round(a[2] + (b[2] - a[2]) * t)
+    ];
+  }
+
+  var borderRgb = mix(parseColor(bg), parseColor(accent), 0.3);
+  var insideRgb = mix(parseColor(surface), [255, 255, 255], 0.12);
+
+  function roundedRectPath(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r[0], y);
+    ctx.lineTo(x + w - r[1], y);
+    ctx.arc(x + w - r[1], y + r[1], r[1], -Math.PI / 2, 0);
+    ctx.lineTo(x + w, y + h - r[2]);
+    ctx.arc(x + w - r[2], y + h - r[2], r[2], 0, Math.PI / 2);
+    ctx.lineTo(x + r[3], y + h);
+    ctx.arc(x + r[3], y + h - r[3], r[3], Math.PI / 2, Math.PI);
+    ctx.lineTo(x, y + r[0]);
+    ctx.arc(x + r[0], y + r[0], r[0], Math.PI, 1.5 * Math.PI);
+    ctx.closePath();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, 896, 520);
+    var outerRgb = 'rgb(' + borderRgb.join(',') + ')';
+    var innerRgb = 'rgb(' + insideRgb.join(',') + ')';
+
+    // Outer rounded rectangle: the blue border band.
+    roundedRectPath(RECT.x, RECT.y, RECT.w, RECT.h, RADII);
+    ctx.fillStyle = outerRgb;
+    ctx.fill();
+
+    // Inner rectangle: shrink half_size and corner radii by border_width.
+    var innerX = RECT.x + borderWidth;
+    var innerY = RECT.y + borderWidth;
+    var innerW = RECT.w - 2 * borderWidth;
+    var innerH = RECT.h - 2 * borderWidth;
+    var innerRadii = RADII.map(function (r) { return Math.max(0, r - borderWidth); });
+    roundedRectPath(innerX, innerY, innerW, innerH, innerRadii);
+    ctx.fillStyle = innerRgb;
+    ctx.fill();
+  }
+
+  var input = document.getElementById('borderWidth');
+  input.value = String(borderWidth);
+  document.getElementById('borderWidthValue').textContent = String(borderWidth);
+  input.addEventListener('input', function (event) {
+    borderWidth = Number(event.target.value);
+    document.getElementById('borderWidthValue').textContent = String(borderWidth);
+    draw();
+  });
+
+  draw();
+</script>
+</body>
+</html>
